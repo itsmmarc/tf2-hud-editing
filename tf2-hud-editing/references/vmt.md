@@ -143,5 +143,5 @@ Proxies run code each frame the material is drawn and write the results into mat
 
 - They also animate in an `ImagePanel` in the options window (user-tested with `AnimatedTexture` and a `Sine` fade on `$alpha`). Proxies that read player data haven't been tested there. For examples, see `examples.md`.
 - Display them with an `ImagePanel` (`"image" "../speedo/h_sol/d_l"`, relative to `materials/vgui/`) in a HUD element or in hudlayout.
-- A proxy VMT can live anywhere under `materials/` (like a `materials/speedo/` folder) and still works on `sv_pure` servers, as long as its texture is in `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` (see `animations-and-scripts.md`, "Custom textures and sv_pure").
+- A proxy VMT can live anywhere under `materials/` (like a `materials/speedo/` folder) and still works on `sv_pure` servers, as long as its texture is in `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` and the main menu preloads the VMT (see `animations-and-scripts.md`, "Custom textures and sv_pure").
 - `$ignorez 1`, `$translucent 1`, `$vertexcolor 1` and `$no_fullbright 1` are the usual flags for UI materials.

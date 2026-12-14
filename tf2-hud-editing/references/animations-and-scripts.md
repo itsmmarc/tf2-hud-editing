@@ -124,8 +124,29 @@ Credit: cueki's hud-screenspace-shaders is the reference implementation.
 
 ## Custom textures and sv_pure
 
-On a `sv_pure` server (Valve's casual servers), only HUD textures (`.vtf`) inside `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` load. The `.vmt` can sit anywhere under `materials/`. Tested in-game:
+On a `sv_pure` server (Valve's casual servers), only HUD textures (`.vtf`) inside `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` load. The `.vmt` can sit anywhere under `materials/` *if it's preloaded* (see the last point). Tested in-game:
 
 - A `.vtf` outside those folders draws correctly on the main menu, turns into the pink-and-black missing texture in-game *and* on the menu once you join a casual server, and comes back after you disconnect.
-- **Preloading doesn't help.** Joining the server swaps out textures that were already loaded, so drawing them on the main menu first changes nothing. Move the texture into an exempt folder instead.
+- **Preloading doesn't help a texture.** Joining the server swaps out textures that were already loaded, so drawing them on the main menu first changes nothing. Move the texture into an exempt folder instead.
+- **A `.vmt` outside the exempt folders has to be preloaded.** A proxy VMT in `materials/speedo/time/` (texture in `vgui/logos/`) drew fine offline. On a casual server, after `hud_reloadscheme`, it showed the missing texture. The HUD's other speedo VMTs, in the same folder tree, kept working because the main menu already drew them. Adding the material to that preload panel fixed it (user-tested). So every custom VMT outside an exempt folder needs a preload entry, even one only a scoreboard or menu panel uses. The preload is a zero-size `EditablePanel` in `mainmenuoverride.res` (it's built at startup), with one off-screen `ImagePanel` per material:
+
+  ```
+  "MapTime"
+  {
+      "ControlName"   "EditablePanel"
+      "fieldName"     "MapTime"
+      "wide"          "0"
+      "tall"          "0"
+      "d_l"
+      {
+          "ControlName"   "ImagePanel"
+          "fieldName"     "d_l"
+          "xpos"          "9999"
+          "visible"       "1"
+          "image"         "../speedo/time/d_l"
+      }
+  }
+  ```
+
+  The game has to restart before a new preload entry is built. Why the preloaded VMT survives isn't confirmed. The likely reason is that a material already loaded before you join isn't read from disk again, while one loaded for the first time on the server is checked against the whitelist. If a VMT works offline but not on casual servers, check the preload first.
 - A stock texture the HUD overrides (`materials/hud/...`) can't move, so on pure servers it shows the missing texture, not the HUD's version. Point the stock VMT, or a new one, at a texture inside an exempt folder instead.
