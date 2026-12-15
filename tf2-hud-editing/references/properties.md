@@ -77,7 +77,7 @@ Keys each control reads in `ApplySettings` (Source SDK 2013: `src/vgui2/vgui_con
 | Key                                                                                                         | Value                                                                                   |
 | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `image_default`, `image_armed`, `image_selected`                                                            | _Image_                                                                                 |
-| `image_drawcolor`, `image_armedcolor`, `image_depressedcolor`, `image_selectedcolor`, `image_disabledcolor` | RGBA only (`255 255 255 255`). In the SDK, scheme color names are ignored. |
+| `image_drawcolor`, `image_armedcolor`, `image_depressedcolor`, `image_selectedcolor`, `image_disabledcolor` | RGBA only (`255 255 255 255`). Scheme color names are ignored (SDK; tested in-game: `CT_Red` left the image white, `255 0 0 255` tinted it). |
 | `SubImage`                                                                                                  | block: settings for the image. The button makes this `ImagePanel` itself, so the block only sizes it (`wide`/`tall` `f0`, `scaleImage` 1, `zpos` -1). **The image draws over the button's own text**: a button with text can only use see-through images (a lamp, an outline); paint a flat face with `armedBgColor_override` instead. |
 
 ## CheckButton [ToggleButton → Button] / CvarToggleCheckButton

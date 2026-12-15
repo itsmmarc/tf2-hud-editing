@@ -14,7 +14,7 @@ The code below calls the HUD's command prefix `mh_` and its folder `myhud`. Use 
 
 - **Priority:** the file's own keys win. Then `a.res`, then `b.res`. A key or block already present is kept, and anything new from a base is added. Bases of bases are resolved when that base loads, so they rank straight after it.
 - **Root names are ignored.** The base's root block's _children_ merge into this file's root. In `X{Panel{visible 1}}`, `X` is the root key and `{...}` its value, so `X` can be any word.
-- **Block names must match case exactly when merging.** The merge compares names with `strcmp`. A base block `"panel"` won't merge into `"Panel"`. It's added as a second sibling block, and the game reads only the first, so the whole base block is ignored. Copy panel names exactly, case included, into every logged file and override. (Plain keys like `visible`/`Visible` are looked up case-insensitively, so only the block names matter.)
+- **Block names merge whatever their case.** The merge compares names with `strcmp`, but KeyValues keeps names in a case-insensitive symbol table, so `GetName()` returns the same spelling for `"panel"` and `"Panel"` and they match. Tested in-game: a logged block `ct_case` changed the label `CT_Case` and kept the rest of its settings. Still copy panel names exactly, case included, so `grep` finds every use.
 - **A missing or empty base file is skipped silently.** Only a developer message is printed (`Couldn't load included keyvalue file`). So:
      - _An empty file must mean the default._ Clearing a file is how you return to the default, and a fresh install with no files behaves the same as a cleared one.
      - A wrong path fails silently too. When something doesn't apply, check the path first (see `recipes.md`).

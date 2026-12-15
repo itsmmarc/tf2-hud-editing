@@ -2,7 +2,7 @@
 
 VGUI has no data binding, so HUD menus fake it. Each control is a set of static panels whose visibility is decided by small logged files (see `base-log.md`). A click runs `engine <alias>; hud_reloadscheme`. The alias rewrites a file, and the reload redraws the menu from it.
 
-The templates use prefix `mh_`, HUD folder `myhud`, and a menu at `MainMenuOverride > MH_Menu`. Rename all three. Copy panel names exactly, including case: `#base` merges blocks by exact name.
+The templates use prefix `mh_`, HUD folder `myhud`, and a menu at `MainMenuOverride > MH_Menu`. Rename all three. Copy panel names exactly, including case, so `grep` finds every use (`#base` itself ignores case).
 
 To see these techniques in a full HUD, use the links in `examples.md`.
 
@@ -177,7 +177,7 @@ If the setting is a cvar, use the built-in control and skip the rest:
           "labelText" "" "wide" "22" "tall" "22" "command" "ApplyChanges" }
 ```
 
-In the SDK, the checkbox receives its own `ApplyChanges` command, which sets the cvar to 0 or 1. This works in the options window without pressing **Apply** (user-tested). It should also work on the main menu, but that hasn't been tested. The parent gets the command too, so a stock page may apply its own settings. The checkbox also follows the cvar if something else changes it.
+In the SDK, the checkbox receives its own `ApplyChanges` command, which sets the cvar to 0 or 1. This works in the options window without pressing **Apply** (user-tested) and on the main menu (tested in-game: each click flipped `cl_showfps`). The parent gets the command too, so a stock page may apply its own settings. The checkbox also follows the cvar if something else changes it.
 
 To make the whole row clickable on the main menu, remove `command`, add `"mouseinputenabled" "0"`, and put a Click button over the row with `"command" "engine toggle r_drawviewmodel"`. Use this if clicking also needs to run other commands or aliases.
 
