@@ -1,89 +1,75 @@
 ---
 name: tf2-hud-editing
-description: Edit or build Team Fortress 2 HUDs, from basic .res layout and scheme edits to advanced tricks such as \#base log state, in-game customization menus, VMT proxy maths and screenspace shaders.
+description: Edit or build Team Fortress 2 HUDs (tf/custom folders) - .res layouts, clientscheme fonts, colors and borders, hudlayout, hudanimations, main menu and options window changes, VMT materials and proxies, speedos, and in-game customization menus that save state with #base log (con_logfile, sixense). Use for any TF2 HUD or VGUI .res file, even when the user doesn't say "HUD".
 ---
 
 # TF2 HUD editing
 
-A TF2 HUD is a folder in `tf/custom/<hud>/` that overrides the game's `resource/`, `scripts/`, `materials/` and `cfg/` files. Everything is KeyValues text (`.res`, `.txt`, `.vmt`) plus console scripts (`.cfg`, `.txt` - txt scripts need to include the file extension with the file name when executing, eg `exec config.txt`). There's no build step. The game reads the files, and some changes need a reload command or a restart (see "Reloading" below).
+A HUD is a folder in `tf/custom/<hud>/`, marked by `info.vdf`, that overrides the game's `resource/`, `scripts/`, `materials/` and `cfg/` files. It's all KeyValues text (`.res`, `.txt`, `.vmt`) and console scripts (`.cfg`, or `.txt` run with its extension: `exec x.txt`). There's no build step: the game reads the files after a reload or a restart.
 
-## Before you edit
+What this skill states was checked in-game or in the Source SDK 2013 code. Anything marked _untested_ wasn't. For anything not covered, read the SDK (`ValveSoftware/source-sdk-2013`: `src/vgui2/vgui_controls/`, `src/game/client/`), not forum lore. When you can't be sure how the game behaves, say so and ask the user to test it.
 
-1. Find the HUD root: the folder with `info.vdf`. Paths below are relative to it unless they start with `tf/`.
-2. Find the HUD's **command prefix**. Every alias, logged file and localization token the HUD adds should start with one short, consistent string (for example `mh_`) so it never clashes with game commands or another mod. Reuse the existing prefix. For a new HUD, pick one and keep it.
-   **Alias names have a 32-character limit.** A longer name is rejected with `Alias name is too long` and the alias isn't created. The SDK's copy of the check (`tier1/commandbuffer.cpp`, `MAX_ALIAS_NAME 32`) rejects 32 or more, so keep names to 31 characters, prefix included.
-3. Read the file you're about to change _and the files it `#base`s_. A key may be set somewhere else in the chain.
-4. Check which mechanism a feature uses before you add to it. A setting can live in a static `.res`, a `#base`d file in `tf/cfg/<hud>/`, `scripts/hudlayout.res`, an animation, or a VMT.
+## Workflow
+
+1. **Find the HUD root** (the folder with `info.vdf`) and its **command prefix**, such as `mh_`. Every alias, logged file and localization token the HUD adds starts with it. Reuse the prefix, or pick one for a new HUD.
+2. **Read the file you'll change and every file it `#base`s.** A key may be set elsewhere in the chain. Check how the feature already works (a static `.res`, a logged file in `tf/cfg/<hud>/`, `scripts/hudlayout.res`, an animation, a VMT) and extend that.
+3. **Open the reference** for the task (table below).
+4. **Edit.** Never edit the game's own files. Copy them into the HUD at the same path.
+5. **Apply and check.** Use the reload from "Reloading". Preview it yourself if the live preview is set up. Otherwise give the user the command and what to look for. If a `#base` or logged option doesn't apply, follow `references/recipes.md`, "A #base or logged option doesn't apply".
 
 ## Which reference to read
 
-| Task                                                                                           | Read                                                   |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Folder layout, file types, schemes, borders (and previewing them), hudlayout, sizes and positions, fonts, colors, strings | `references/hud-basics.md`                             |
-| Which `ControlName` to use and what it's for                                                   | `references/elements.md`                               |
-| Which keys a control accepts                                                                   | `references/properties.md`                             |
-| `#base` rules, writing files from the console with `con_logfile`, clearing them with `sixense` | `references/base-log.md`                               |
-| Checkboxes, radio groups, stepped sliders, dropdowns, popovers, confirm dialogs, multi-page menus, scrolling lists, saved state  | `references/custom-controls.md` (copy-paste templates) |
-| Swapping VMT textures and variables, material proxy maths                                      | `references/vmt.md`                                    |
-| Where custom textures go, `sv_pure`                                                            | `references/hud-basics.md` ("Images")                  |
-| Speedos: speed maths, digit textures and layouts (0-9, 0-99, 0-3500), colors by range          | `references/speedos.md`                                |
-| `hudanimations`, input display, `kb_act.lst`, startup scripts, shaders, mirror world           | `references/animations-and-scripts.md`                 |
-| Adding a whole option or an options window tab, moving textures, debugging a `#base` that won't apply | `references/recipes.md`                                |
-| Full working examples of controls, menus, saved state and an options window tab | `references/examples.md` (links to an example HUD) |
-| Checking your edits in the running game yourself (optional live preview: reload, screenshot, crop, diff) | `references/live-preview.md` |
+| Task | Read |
+| --- | --- |
+| Folder layout, KeyValues syntax, positions and sizes, schemes (fonts, colors, borders), hudlayout, strings, images, textures, `sv_pure` | `references/hud-basics.md` |
+| Which `ControlName` to use | `references/elements.md` |
+| Which keys a control accepts (search it, don't read it all) | `references/properties.md` |
+| `#base` merge rules and paths, writing files with `con_logfile`, clearing them with `sixense` | `references/base-log.md` |
+| Menu controls: pages, popovers, checkboxes, radio groups, stepped sliders, dropdowns, scrolling lists, saved state, first run | `references/custom-controls.md` |
+| VMT swaps, material proxies | `references/vmt.md` |
+| Speedos: speed maths, digit textures, colors by range | `references/speedos.md` |
+| `hudanimations`, input display, `kb_act.lst`, startup scripts, screenspace shaders | `references/animations-and-scripts.md` |
+| Step-by-step: a new option, a menu page, an options window tab, moving textures, fonts, colors; debugging a `#base` or a button | `references/recipes.md` |
+| A full working HUD to copy from, when a template isn't enough | `references/examples.md` |
+| Previewing in the running game | `references/live-preview.md` |
 
-Load only the reference you need. `properties.md` is a lookup table, so search it for the control or key instead of reading all of it.
+## Gotchas
 
-## Rules that apply everywhere
-
-- **`#base` priority:** the file's own keys come first, then each `#base` line from top to bottom. The first value found wins. So a file with options is a _wrapper_ holding only `#base` lines: logged files first, the real `_base.res` content last.
-- A missing or empty `#base` file is skipped silently, so design every option so that _an empty file means the default_.
-- **`#base` paths are relative to the folder of the file that holds the `#base` line.** Count `../` up to `tf/` (for example `resource/ui/x.res` → `../../../../cfg/<hud>/x.txt`). VMTs differ; see `vmt.md`. Keep folder and file names short: nested `#base` paths get joined together, and long ones break silently.
-- **Root names in a `#base`d file are ignored.** Only the keys inside the root block merge.
-- **Console limits when writing files:** quotes can't nest inside an alias, so values can't contain spaces. `;` ends a command and `//` starts a comment. `echo` may write words out of order, so echo one word per `echo` when writing to a file. **Each brace is its own word, even without spaces:** write `echo X; echo {; echo Panel; echo {`, not `echo X{Panel{`. Only closing braces can share an `echo` (`echo }}`). Each `echo` is also its own line. `#base` files don't mind, but `exec` runs each line as a separate command, so **a file that will be `exec`d can only contain one-word commands** (log the name of an alias; see `base-log.md`). Use named scheme colors and localization tokens (`#mh_some_text` in `resource/chat_english.txt`) wherever you'd otherwise need a space.
-- **`sixense_clear_bindings; sixense_write_bindings <path>` empties a file, but only under `tf/cfg/`.** All logged state files go in `tf/cfg/<hud>/`.
-- **Save textures as DXT5 if they have alpha, or DXT1 if they don't**, unless the user asks for another format. Check UI gradients and thin lines for banding first, and keep those uncompressed. See `hud-basics.md`, "Images".
-- **Put custom textures (`.vtf`) in the HUD's own subfolder** of `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` (for example `vgui/logos/mh/`). Other mods can use these folders too, and sprays go in `logos/`. If the user asks to move textures straight into one of them, suggest a subfolder before moving anything. Don't reorganise an existing HUD's textures unless asked. See `hud-basics.md`, "Images".
-- Positions and sizes are in a 480-tall proportional space, scaled by screen height and truncated. Panels are positioned against their parent, or against the screen unless `proportionaltoparent` is set.
-- Prefer the Source SDK 2013 code (`ValveSoftware/source-sdk-2013`, `src/vgui2/vgui_controls/`, `src/game/client/`) over forum lore when you're unsure what a key does. Say so when the game's behaviour is uncertain, and ask the user to test it in-game.
+- **A repeated key in one block: the first value wins.** A key appended to a block that already sets it does nothing.
+- **`#base` priority:** the file's own keys win, then each `#base` from top to bottom. So a file with options is a _wrapper_ holding only `#base` lines: the logged files first, the real content (`<name>_base.res`) last.
+- **A missing or empty `#base` file is skipped silently**, so an empty file must mean the default.
+- **`#base` paths are relative to the folder of the file with the `#base` line.** Count `../` up to `tf/` (`resource/ui/x.res` → `../../../../cfg/<hud>/x.txt`). VMTs count differently (`vmt.md`). Nested paths are joined together and break silently when too long, so keep names short.
+- **The root name of a `#base`d file is ignored.** Only the blocks inside it merge.
+- **Writing a file from the console:** one word or opening brace per `echo` (`echo X; echo {; echo Panel; echo {`). Braces are words even without spaces, and the words of one `echo` can be written out of order. Only closing braces can share one (`echo }}`). Values can't contain spaces, `;` or `//`: use scheme color names and localization tokens instead. Each `echo` is its own line, so a file that will be `exec`d can only hold one-word commands (alias names). Details: `base-log.md`.
+- **`sixense_clear_bindings; sixense_write_bindings <path>` only empties files under `tf/cfg/`**, so every logged file goes in `tf/cfg/<hud>/`.
+- **Alias names can be at most 31 characters**, prefix included (32 or more fails with `Alias name is too long`). One command, an alias definition included, can be at most 510 characters.
+- **`actionsignallevel` must be the button's exact number of parents up to `MainMenuOverride`** (or the dialog). Too low does nothing, and **too high crashes the game**. Recount whenever a button moves into or out of a container.
+- **Positions and sizes are in a 480-tall space**, scaled by screen height and truncated to whole pixels. Plain numbers are offsets from the parent. The `r`, `c`, `f` and `p` forms measure the screen, unless `proportionaltoparent 1` makes them measure the parent.
+- **Textures:** save as DXT5 with alpha and DXT1 without, unless the user wants another format. Check UI gradients and thin lines for banding first, and keep those uncompressed. Put the `.vtf` files in the HUD's own subfolder of `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` (such as `vgui/logos/mh/`), the only folders that load on `sv_pure` servers. Don't reorganize an existing HUD's textures unless asked. See `hud-basics.md`, "Images".
 
 ## Reloading
 
-| Change                                                                            | Apply with                                                                                                   |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Most `.res`, `hudlayout.res`, animations, `#base`d state files                    | `hud_reloadscheme`                                                                                           |
-| Menus that don't fully refresh (main menu, dialogs)                               | `hud_reloadscheme; toggle mat_aaquality` (a full reload, as if the resolution changed)                       |
-| A button on the in-game pause menu that changes the menu itself                   | `gameui_preventescape; hud_reloadscheme; wait 10; gameui_allowescape`, so the pause menu stays open (see below) |
-| A VMT                                                                             | `mat_reloadmaterial <path under materials/, no extension>` (needs `sv_cheats 1`; see `vmt.md`). `hud_reloadscheme` and `toggle mat_aaquality` don't reread a VMT (tested in-game). |
-| A changed `.vtf` that's already loaded                                            | Restart the game, or `mat_reloadmaterial` on its VMT (needs `sv_cheats 1`). `hud_reloadscheme` keeps the loaded texture (tested in-game). |
-| A plain `CExButton`'s `border_default`                                            | `hud_reloadscheme; toggle mat_aaquality`. `hud_reloadscheme` alone doesn't reapply it, though an image button's `image_default` does update (tested in-game). |
-| `clientscheme.res`, `sourcescheme.res`, `chatscheme.res` (fonts, colors, borders) | Restart the game                                                                                             |
-| Options pages (`resource/optionssub*.res`) and their `#base`d files, `chat_english.txt` | Restart the game |
-| `info.vdf`, new files in a HUD that was already loaded, `valve.rc`                | Restart the game                                                                                             |
+| Change | Apply with |
+| --- | --- |
+| Most `.res`, `hudlayout.res`, animations, logged `#base` files | `hud_reloadscheme` |
+| Main menu, team and class menus, dialogs, a plain `CExButton`'s `border_default` | `hud_reloadscheme; toggle mat_aaquality` |
+| A pause menu button that changes the pause menu | `gameui_preventescape; hud_reloadscheme; wait 10; gameui_allowescape` (below) |
+| A VMT, or a `.vtf` that's already loaded | `mat_reloadmaterial <path under materials/, no extension>` (needs `sv_cheats 1`; `vmt.md`), or restart |
+| `clientscheme.res`, `sourcescheme.res`, `chatscheme.res`, `chat_english.txt`, options pages (`optionssub*.res`), `info.vdf`, `valve.rc`, files new since the HUD loaded | Restart the game |
 
-**What the two reloads do** (`game/client/clientmode_shared.cpp`, `game_controls/baseviewport.cpp`, `tf/vgui/tf_viewport.cpp`):
+- `hud_reloadscheme` rereads the `.res` files, `hudlayout.res`, animations and `mod_textures.txt`, and reapplies settings to existing panels. It doesn't recreate panels, so panels that read their `.res` only when created (most of the main menu, the team and class menus) keep old values. It never rereads a VMT or a loaded texture.
+- `toggle mat_aaquality` resets the video mode, which recreates the viewport panels, `MainMenuOverride` included, as a resolution change would. The screen flickers. It really flips the user's MSAA quality setting between 0 and 1. That's usually invisible, but say so in the HUD's notes.
+- **Keeping the pause menu open:** a plain `hud_reloadscheme` from a pause menu button can close the menu. Use `alias mh_reload_keepmenu "gameui_preventescape; hud_reloadscheme; wait 10; gameui_allowescape"` in the button: `"command" "engine mh_pick_slot_3; mh_reload_keepmenu"`. It still works on servers that block `wait`.
 
-- `hud_reloadscheme` clears the KeyValues and `.res` caches, then rereads `scripts/hudlayout.res`, the animation manifest and `mod_textures.txt`, and makes existing panels reapply most of their settings (not all: a plain `CExButton`'s changed `border_default` and an already-loaded texture stay as they were). It doesn't recreate panels, so panels that read their `.res` only when they're created (much of the main menu, team and class menus) can keep old values.
-- `mat_aaquality` is the MSAA quality level (`m_nAAQuality` in the material system config, passed to the video device). Changing it resets the video mode, which vgui handles like a resolution change: `CBaseViewport::OnScreenSizeChanged` runs the same reload *and* deletes and recreates the viewport panels, including `MainMenuOverride`, the team and class menus, the map info and round info panels. That's why `toggle mat_aaquality` refreshes menus that `hud_reloadscheme` can't. The screen flickers while the device resets.
-- `toggle mat_aaquality` really changes the user's setting (it flips between 0 and 1). The quality level only matters with MSAA on, so the change is usually invisible, but mention it in the HUD's notes.
+## Live preview (optional)
 
-**Keeping the pause menu open.** A plain `hud_reloadscheme` from a pause menu button can close the menu. Wrap the reload so Esc can't close it while it runs, then allow Esc again a few frames later:
+`scripts/hud_preview.py` reloads the running game over RCON and saves a cropped screenshot for you to look at. It only works if the user has set it up. At the start of visual work, run `python <skill dir>/scripts/hud_preview.py --check` once:
 
-```
-alias mh_reload_keepmenu "gameui_preventescape; hud_reloadscheme; wait 10; gameui_allowescape"
-```
-
-Use it in the button's command: `"command" "engine mh_pick_slot_3; mh_reload_keepmenu"`. Save slot buttons and a popover dropdown built on it worked in-game (user-tested): opening it, picking an option and closing it all left the pause menu open. Servers can turn off `wait` (`sv_allow_wait_command 0`), which runs `gameui_allowescape` straight away. The menu still stayed open (tested on a local server, with `wait` confirmed blocked), while a plain `hud_reloadscheme` button closed it.
-## Previewing your edits (optional)
-
-`scripts/hud_preview.py` reloads the HUD in the running game over RCON, captures a cropped screenshot and saves a PNG you can open, so you can check your work without asking the user for screenshots. It only works if the user has set it up. At the start of visual work, run `python <skill dir>/scripts/hud_preview.py --check` once:
-
-- `connected`: after each round of edits, preview with the right reload and compare the result with what you meant to build. Read `references/live-preview.md` before the first preview.
-- Anything else: carry on without it, as before. Don't push the user to set it up. Mention it once, if they ask how to share previews or say they're tired of sending screenshots.
+- `connected`: read `references/live-preview.md`, then preview after each round of edits.
+- Anything else: work without it. Mention it only if the user asks how to share previews or is tired of sending screenshots.
 
 ## Writing style for HUD files
 
-- Keep the HUD's existing indentation and key casing. KeyValues keys are case-insensitive, but consistency makes `grep` work.
-- Comment non-obvious values (`// pinned to X because ...`).
-- Give every panel a unique block name among its siblings. A `#base` or hudlayout override finds panels by that name and by nesting (`fieldName` repeats it, but the game reads the block's name).
-- Don't edit the game's own files. Override them by copying them into the HUD at the same path.
+- Keep the HUD's indentation and key casing. Keys are case-insensitive, but consistent casing keeps `grep` working.
+- Comment values that aren't obvious (`// pinned to X because ...`).
+- Give every panel a block name that's unique among its siblings. Overrides find panels by block name and nesting. The game ignores `fieldName`.

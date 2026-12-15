@@ -1,8 +1,6 @@
 # Live preview (optional)
 
-`scripts/hud_preview.py` reloads the HUD in the running game, takes a screenshot, crops it and saves a PNG you can open with your image-reading tool. It lets you check your own edits instead of asking the user for screenshots.
-
-It's optional. Use it only when it's already set up (see "Is it set up?"). If it isn't, keep working the usual way: tell the user which reload command to run, and ask them to check in-game. Don't ask them to set it up unless they ask how to get previews, or they say they're tired of sending screenshots. Then point them to "Setting it up" once.
+`scripts/hud_preview.py` reloads the HUD in the running game over RCON, takes a screenshot, crops it and saves a PNG for you to open. Use it only when `--check` says it's set up. Otherwise give the user the reload command and ask them to check in-game. Point them to "Setting it up" only if they ask how to get previews or say they're tired of sending screenshots.
 
 ## Is it set up?
 
@@ -10,89 +8,76 @@ It's optional. Use it only when it's already set up (see "Is it set up?"). If it
 python <skill dir>/scripts/hud_preview.py --check
 ```
 
-- `connected: Build Label ...`: it works. Use it after your edits (see "The loop").
-- `no RCON password`: it isn't set up. Work without it, and don't run it again this session.
-- `can't reach the game`: it's set up, but the game is closed or wasn't started with the preview launch options. Ask the user to start TF2 with them, or carry on without previews.
+- `connected: Build Label ...`: use it (see "The loop").
+- `no RCON password`: not set up. Don't run it again this session.
+- `can't reach the game`: set up, but the game is closed or wasn't started with the preview launch options. Ask the user to start it that way, or carry on without previews. If `tf_win64.exe` is running anyway, it's the user's own copy: don't close it or start another.
 
-The script needs Python 3.8+ and Pillow (`pip install pillow`). The default capture works on any OS. Finding the `tf/` folder by itself and `--method window` only work on Windows. Elsewhere, set `TF2_DIR`.
+Needs Python 3.8+ and Pillow. Finding `tf/` automatically and `--method window` are Windows-only. Elsewhere, set `TF2_DIR`.
 
 ## The loop
 
 1. Edit the files.
-2. Run the preview with the reload the change needs (the reload table in `SKILL.md`):
-   - Most `.res`, hudlayout, animations, logged `#base` files: `hud_preview.py` (it runs `hud_reloadscheme` by default).
+2. Preview with the reload the change needs:
+   - Most `.res`, hudlayout, animations, logged files: `hud_preview.py` (runs `hud_reloadscheme`).
    - Main menu and dialogs: `hud_preview.py --full-reload`.
    - A VMT: `hud_preview.py --no-reload --run "mat_reloadmaterial vgui/logos/mh/foo"` (needs `sv_cheats 1`).
-   - Schemes, fonts, options pages, `info.vdf`, new files: the script can't apply these. Ask the user to restart the game, then preview.
-3. Read the printed console output first. Error lines (a missing file, an unknown command) are cheaper to fix from text than from an image.
-4. Open the PNG it saved and compare it with what you meant to build, or with the user's mockup if they gave one.
-5. Repeat. Show the user the result when it matches. Don't ask them to check every step.
+   - Schemes, fonts, options pages, `info.vdf`, new files: ask the user to restart the game, then preview.
+3. Read the printed console output first. Errors are cheaper to fix from text than from an image.
+4. Open the PNG and compare it with what you meant to build or the user's mockup.
+5. Repeat. Show the user the result when it matches, not every step.
 
 ## Options
 
 | Option | What it does |
-| ------ | ------------ |
-| `--rect X Y W H` | Crop in `.res` units, using the same syntax as `xpos`/`ypos` (`N`, `cN`, `rN`) and `wide`/`tall` (`N`, `fN`). Copy a top-level panel's values from its `.res`. For a nested panel, add the parents' offsets yourself. `--pad` (default 4 units) adds a margin. |
+| --- | --- |
+| `--rect X Y W H` | Crop in `.res` units, with `xpos`/`ypos` syntax (`N`, `cN`, `rN`) and `wide`/`tall` syntax (`N`, `fN`). For nested panels, add the parents' offsets. `--pad` (default 4 units) adds a margin. |
 | `--px X Y W H` | Crop in screen pixels. |
-| `--max-side N` | Downscale so no side is longer than `N` pixels (default 1280). `--scale F` resizes by a factor. |
-| `--diff` | Compare with the previous capture saved at the same `--out` path. Prints `no visible change`, or the share of pixels that changed and their bounding box. |
-| `--full-reload` | `hud_reloadscheme; toggle mat_aaquality`, then waits `--reload-wait` seconds (default 2) for the viewport panels to be recreated. |
+| `--max-side N` | Downscale so no side exceeds `N` px (default 1280). `--scale F` resizes by a factor. |
+| `--diff` | Compare with the previous capture at the same `--out`: prints `no visible change`, or the share of changed pixels and their bounding box. |
+| `--full-reload` | `hud_reloadscheme; toggle mat_aaquality`, then waits `--reload-wait` seconds (default 2). |
 | `--no-reload` | Skip the reload. |
-| `--run "CMDS"` | Commands to run after the reload, as if they were typed in the console. Use it for HUD aliases, opening a menu or setting a cvar for a state. Repeatable. Its output goes to the game console, not to you. |
-| `--query "CMDS"` | Commands whose console output is printed for you, such as a cvar's value or whether a file `exec`s. Repeatable. |
-| `--defer-frames N` | Frames to `wait` before running `--run` commands (default 60), so they run outside the RCON redirect and logged files get written. |
+| `--run "CMDS"` | Commands to run after the reload (aliases, opening a menu, setting a cvar). Repeatable. Output goes to the game console. |
+| `--query "CMDS"` | Commands whose output is printed for you (a cvar's value, whether a file `exec`s). Repeatable. |
+| `--defer-frames N` | Frames to `wait` before `--run` commands (default 60), so logged files get written. |
 | `--wait S` | Seconds between the last command and the capture (default 0.5). Raise it for animations. |
 | `--no-capture` | Run the commands only. |
-| `--out PATH` | Where to save the PNG (default `<temp>/tf2_hud_preview/latest.png`). The previous capture is kept next to it as `*.prev.png`. Use a separate `--out` for each area you're tracking with `--diff`. |
-| `--method window` | Grab the visible game window instead of using the `screenshot` command. Windows only. It captures whatever is on top, so it only works while the game window isn't covered. |
+| `--out PATH` | PNG path (default `<temp>/tf2_hud_preview/latest.png`). The previous one is kept as `*.prev.png`. Use one `--out` per area you `--diff`. |
+| `--method window` | Grab the visible game window instead of the `screenshot` command. Windows only, and only while the window isn't covered. |
 
 ## Saving tokens
 
-- **Crop every capture.** A crop of the panel you changed costs a fraction of a full 1080p image. Only capture the full screen for layout-wide changes.
-- **Downscale** layout checks (`--max-side 800`). Keep full size for borders, 1-pixel offsets and text.
-- **Use `--diff`** to check that an edit changed anything at all, before you open the image. `no visible change` after an edit usually means the wrong reload, a `#base` that didn't apply, or the wrong panel.
-- **One capture per round of edits.** Batch related changes, then preview once.
+- **Crop every capture** to the panel you changed. Full screen only for layout-wide changes.
+- **Downscale** layout checks (`--max-side 800`). Keep full size for borders, 1 px offsets and text.
+- **`--diff` before opening the image.** `no visible change` usually means the wrong reload, a `#base` that didn't apply, or the wrong panel.
+- **One capture per round of edits.**
 
-## Things that behave differently
+## Gotchas
 
-- **Commands sent over RCON don't write log files.** While an RCON command runs, its console output goes back over RCON instead of to the console, so `echo` never reaches `con_logfile` and logged `#base` files come out empty. `--run` gets around this by sending `wait N; <commands>` (`--defer-frames N`, default 60), which runs them on a later frame, outside the redirect. At the main menu, `wait 1` wasn't enough: the files were cleared but stayed empty, and `wait 60` worked (tested). Put `hud_reloadscheme` at the end of the `--run` string, with `--no-reload`, so the reload runs after the files are written, and raise `--wait` (2 seconds worked) so the capture comes after both. `--query` isn't deferred, so never `--query` an alias that writes a file.
-- **`--full-reload` recreates the menus.** Anything opened at runtime closes, including panels made visible by a logged `#base` file, until the next `hud_reloadscheme`. To show such a panel again, write its state and reload: `--full-reload --run "mh_show_thing; hud_reloadscheme"`.
-- **`--full-reload` flips `mat_aaquality`** every time (see "Reloading" in `SKILL.md`).
-- **The screenshot is the rendered frame**, at the game's resolution. `.res` units scale by screen height / 480, and the script prints the scale. Ask the user to keep the game at the same resolution while you work, so crops and diffs stay comparable.
-- Screenshots go to `tf/screenshots/` for a moment. The script deletes each one after reading it.
-- **The user may have their own copy of the game open** without RCON (the check can't connect, but `tf_win64.exe` is
-  running). Don't close it or start a second one over it; ask them.
+- **Commands sent over RCON don't write log files:** their output goes back over RCON, not to `con_logfile`, so logged files come out empty. `--run` defers them with `wait` (`--defer-frames`, default 60; `wait 1` wasn't enough at the main menu). Put `hud_reloadscheme` at the end of the `--run` string with `--no-reload`, so it runs after the files are written, and raise `--wait` (2 s worked). `--query` isn't deferred: never `--query` an alias that writes a file.
+- **`--full-reload` recreates the menus**, closing anything opened at runtime, panels shown by a logged file included, until the next `hud_reloadscheme`: `--full-reload --run "mh_show_thing; hud_reloadscheme"`. It also flips `mat_aaquality` every time.
+- **The screenshot is at the game's resolution** (units scale by height / 480; the script prints the scale). Ask the user to keep the resolution fixed while you work.
 
 ## Hover, scrolling and timing (Windows)
 
-- **Hover and the mouse wheel** can be tested by moving the real cursor over the game window with `ctypes`:
-  `user32.SetForegroundWindow(hwnd)`, `SetCursorPos(x, y)` (move it a pixel and back so the game sees it), and
-  `mouse_event(0x800, 0, 0, -120, 0)` for one wheel notch down. Tell the user first: it moves their cursor. Don't
-  simulate clicks on buttons that change their settings.
-- **Capture hover with `--no-reload`.** After a `hud_reloadscheme` with the cursor already over a button, it keeps its
-  hover image but not its `armedFgColor_override` text color until the cursor leaves and comes back. Move the cursor
-  off and onto the button, then capture without reloading.
-- **Time a click** over RCON: the game answers between frames, so the time from sending `<the button's commands>`
-  until an `echo` sent after it returns covers the reload, and a second `echo` covers the next frame too. Compare with a
-  plain `echo` (about 20 ms) and take the median of several runs. To see what one file costs, time it again with that
-  file emptied.
+- **Hover and the wheel:** move the real cursor with `ctypes`: `user32.SetForegroundWindow(hwnd)`, `SetCursorPos(x, y)` (move a pixel and back so the game notices), `mouse_event(0x800, 0, 0, -120, 0)` for one notch down. Tell the user first, since it moves their cursor. Never simulate clicks on buttons that change settings.
+- **Capture hover with `--no-reload`.** After a reload with the cursor already over a button, it keeps its hover image but not its `armedFgColor_override` until the cursor leaves and returns.
+- **Time a click** over RCON: send the button's commands, then an `echo`. The time until the `echo` returns covers the reload. Compare with a plain `echo` (about 20 ms) and take the median of several runs. To see one file's cost, time it again with that file emptied.
 
 ## Setting it up
 
-For the user. This only needs doing once.
+For the user, once.
 
-1. Add these launch options to TF2 (Steam > TF2 > Properties > Launch Options), or make a separate shortcut to `tf_win64.exe` with them so normal play is unaffected:
+1. Add these launch options to TF2 (Steam > TF2 > Properties > Launch Options), or to a separate shortcut to `tf_win64.exe` so normal play is unaffected:
    ```
    -usercon +ip 127.0.0.1 +hostport 27025 +rcon_password <password> +net_start -windowed -noborder -w 1920 -h 1080
    ```
-   - `-usercon ... +net_start` opens the game's remote console, so the script can send commands. `+ip 127.0.0.1` only lets programs on this computer reach it. Pick any password.
-   - `+hostport 27025` keeps it off port 27015, which other programs often hold (Apple Mobile Device Service does). When something else holds the port, the game can't open RCON, and there's no error.
-   - Windowed at a fixed size keeps every capture the same size, and lets you use other windows while the game runs. Capturing works when the game is covered or out of focus.
-   - Programs on your computer use this to send console commands, the same way TF2 Bot Detector does. Nothing is injected into the game.
-2. Give the script the password. In Claude Code, add it to the HUD project's `.claude/settings.local.json`, which isn't committed:
+   - `-usercon ... +net_start` opens the remote console, reachable only from this computer (`+ip 127.0.0.1`). Pick any password. Nothing is injected into the game; TF2 Bot Detector works the same way.
+   - `+hostport 27025` avoids port 27015, which other programs often hold (Apple Mobile Device Service). If the port is taken, RCON silently fails.
+   - A fixed window size keeps captures the same size. Capturing works when the game is covered or unfocused.
+2. Give the script the password in the HUD project's `.claude/settings.local.json` (not committed):
    ```json
    { "env": { "TF2_RCON_PASSWORD": "<password>" } }
    ```
-   If you changed the port, also set `TF2_RCON_PORT`. If the script can't find `tf/` by itself, set `TF2_DIR` to the game's `tf` folder.
-3. Optional: allow the command so Claude doesn't ask before each preview. Add `"Bash(python *hud_preview.py*)"` to `permissions.allow` in the same file.
-4. Start TF2 with the new options and check: `python <skill dir>/scripts/hud_preview.py --check`.
+   Also set `TF2_RCON_PORT` if the port changed, and `TF2_DIR` if the script can't find `tf/`.
+3. Optional: add `"Bash(python *hud_preview.py*)"` to `permissions.allow` in the same file so previews don't prompt.
+4. Start TF2 with the new options and run `python <skill dir>/scripts/hud_preview.py --check`.

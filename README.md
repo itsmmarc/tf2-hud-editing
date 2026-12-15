@@ -13,14 +13,14 @@ A Claude skill for editing Team Fortress 2 HUDs, from `.res` basics to advanced 
 tf2-hud-editing/
   SKILL.md                       entry point: rules, reload table, which reference to read
   references/
-    hud-basics.md                folders, KeyValues, positioning, schemes, hudlayout, strings, images
+    hud-basics.md                folders, KeyValues, positioning, schemes, hudlayout, strings, images, sv_pure
     elements.md                  ControlName catalogue
     properties.md                keys per control (lookup table)
     base-log.md                  #base merge rules, paths, con_logfile + sixense technique
     custom-controls.md           templates: pages, popovers, checkboxes, radios, stepped sliders, dropdowns, first run
     vmt.md                       VMT #base, texture/variable swaps, proxy reference and techniques
     speedos.md                   Speedo speed maths, digit textures and layouts, colors
-    animations-and-scripts.md    hudanimations, input display, kb_act.lst, startup, shaders, mirror world
+    animations-and-scripts.md    hudanimations, input display, kb_act.lst, startup, shaders
     recipes.md                   end-to-end tasks and debugging checklists
     examples.md                  links to working examples in tf2-hud-element-reference
     live-preview.md              optional: reload, screenshot and crop the running game over RCON

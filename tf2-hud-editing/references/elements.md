@@ -1,81 +1,77 @@
 # Element types (`ControlName`)
 
-Every panel block has a `ControlName` that picks the C++ class. In a file that a HUD element or dialog loads, panels that the code creates itself (by `fieldName`) already exist. Their `ControlName` in the file is informational, and changing it does nothing. Panels the code doesn't know about are created from `ControlName`, which is how HUDs add their own labels, images and buttons.
+`ControlName` picks the C++ class. Panels the code creates itself already exist, so their `ControlName` in the file does nothing. Panels the code doesn't know about are created from `ControlName`: that's how HUDs add their own labels, images and buttons.
 
-Prefer the `CEx*` versions in TF2 client files (HUD, main menu, TF2 dialogs). They add `fgcolor`, `allcaps`, TF2 borders and localization handling. Engine dialogs (options, server browser, console; GameUI) can only create the plain `vgui_controls` classes, so `CExLabel` and `CExButton` don't appear there.
+In TF2 client files (HUD, main menu, TF2 dialogs), prefer the `CEx*` classes: they add `fgcolor`, `allcaps`, TF2 borders and localization. Engine dialogs (options, server browser, console) are created by `GameUI.dll`, which can only create plain `vgui_controls` classes, not `CEx*`, `CImageButton` or other `client.dll` controls.
 
-**Check that a control exists in the live game and can be created from a file.** Being in the SDK isn't enough:
+**Before using a control not listed here, check that a file can create it in the live game:**
 
-- **It needs a factory** (`DECLARE_BUILD_FACTORY`). Classes without one can only be created by code. Use the exact registered name: the macro's first argument, or the second for `DECLARE_BUILD_FACTORY_CUSTOM_ALIAS`. In `DECLARE_BUILD_FACTORY_DEFAULT_TEXT`, the second argument is only default text, so it's `CBitmapImagePanel`, not `BitmapImagePanel`. Don't copy names from stock files: if code creates the panel, its `ControlName` there can be wrong, like `ImageButton`.
-- **It must be in the right DLL.** Some SDK controls aren't in the live game. Search for the name anywhere in the DLL, including inside longer strings. Use `tf/bin/x64/client.dll` for TF2 client files and `bin/x64/GameUI.dll` for the options dialog. A missing name means the control isn't there. Finding the name doesn't prove that a file can create it. Each DLL has its own list of factories, so what matters is which DLL creates the panel, not how it looks. If that DLL can't create a control, the SDK also asks the parent panels. Don't rely on a parent from another DLL.
-- **It must be safe without setup from code.** `MenuItem` treats its parent as a `Menu`, so putting it anywhere else can crash the game (SDK `MenuItem::GetParentMenu`).
+- **It needs a factory** (`DECLARE_BUILD_FACTORY` in the SDK). Use the registered name: the macro's first argument, or the second for `DECLARE_BUILD_FACTORY_CUSTOM_ALIAS`. (For `DECLARE_BUILD_FACTORY_DEFAULT_TEXT` the second argument is default text, so the name is `CBitmapImagePanel`.) Don't copy names from stock files: where code creates the panel, the file's `ControlName` can be wrong (`ImageButton`).
+- **It must be in the DLL that creates the panel:** `tf/bin/x64/client.dll` for TF2 client files, `bin/x64/GameUI.dll` for the options window. Search the DLL for the name. Missing means it's not there; present doesn't prove a file can create it. Don't rely on a parent from another DLL.
+- **It must be safe without code setup.** `MenuItem` assumes its parent is a `Menu` and can crash elsewhere.
 
-For working examples of many of these controls, see `examples.md`.
+For working examples, see `examples.md`.
 
 ## Containers
 
-| ControlName                 | Use                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `EditablePanel`             | The general container. Holds children, can paint a background and border. Use it for groups, pages, popovers. |
-| `Panel`                     | A bare rectangle: backgrounds, separators, dividers. No children from a file (tested: a child block drew nothing, the same block in an `EditablePanel` drew).                                 |
-| `ScrollableEditablePanel`   | Scrolls one child panel; has a `Scrollbar` sub-block. No factory, so code has to create it. |
-| `CExScrollingEditablePanel` | TF2 scrolling container: children scroll, mouse wheel works (`allow_mouse_wheel_to_scroll`).                  |
-| `CScrollableList`           | `CExScrollingEditablePanel` plus rows that code adds and stacks. Rows from a file aren't stacked, so HUDs can use `CExScrollingEditablePanel`. |
-| `PropertySheet`             | Tabs. `tabskv` sets the tabs. No factory, so code has to create it. |
-| `Frame`                     | A draggable window with a title bar. No factory, so code has to create it. |
-| `CExpandablePanel`          | Animates between collapsed and expanded heights. No factory: use `CMatchHistoryEntryPanel`. |
-| `CMatchHistoryEntryPanel`   | A `CExpandablePanel` that a file can create, for animated accordions. Set `collapsed_height`, `expanded_height` and `resize_time`. A button directly inside it runs `toggle_collapse`. Set `ignorescheme 1`, and hide its built-in `Container` and `BottomStats` with `visible 0`. Starts closed each time it's created. See jumphud's `SavelocContainer`. |
-| `Divider`                   | A line drawn with `ButtonDepressedBorder`. That border is empty in TF2's default `clientscheme.res`, so on the main menu use a thin `Panel` with a background color. It does draw in the options window (user-tested). |
+| ControlName | Use |
+| --- | --- |
+| `EditablePanel` | The general container: groups, pages, popovers. Can paint a background and border. |
+| `Panel` | A bare rectangle for backgrounds and separators. Child blocks from a file don't draw. |
+| `CExScrollingEditablePanel` | Scrolling container, mouse wheel works (`custom-controls.md`, "A scrolling list"). |
+| `CScrollableList` | Like the above, but only code stacks its rows. Use `CExScrollingEditablePanel`. |
+| `CMatchHistoryEntryPanel` | Animated accordion (a `CExpandablePanel` a file can create): `collapsed_height`, `expanded_height`, `resize_time`. A button directly inside it runs `toggle_collapse`. Set `ignorescheme 1` and hide its built-in `Container` and `BottomStats`. Starts closed each time it's created. |
+| `Divider` | A line drawn with `ButtonDepressedBorder`, which is empty in TF2's `clientscheme.res`. On the main menu use a thin `Panel`; it does draw in the options window. |
+| `ScrollableEditablePanel`, `PropertySheet`, `Frame`, `CExpandablePanel` | No factory: only code can create them. |
 
 ## Text
 
-| ControlName               | Use                                                                                                   |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `CExLabel`                | Text in TF2 files: `labelText`, `font`, `fgcolor`, `textAlignment`, `allcaps`, `wrap`. The workhorse. |
-| `Label`                   | Engine version of the above. In TF2 files prefer `CExLabel`.                                          |
-| `CExRichText`, `RichText` | Multi-line scrolling text, can load `textfile`. On the main menu use `CExRichText`: `RichText` broke after `toggle mat_aaquality` (user-tested). |
-| `CAutoFittingLabel`       | A label that shrinks its font to fit.                                                                 |
-| `URLLabel`                | Clickable link (`URLText`).                                                                           |
-| `TextEntry`               | An editable text field. It can't feed a HUD's logged state (see `custom-controls.md`), and one on the main menu couldn't be typed in (user-tested; cause unknown). |
+| ControlName | Use |
+| --- | --- |
+| `CExLabel` | Text in TF2 files: `labelText`, `font`, `fgcolor`, `textAlignment`, `allcaps`, `wrap`. |
+| `Label` | Engine label, for engine dialogs. |
+| `CExRichText`, `RichText` | Multi-line scrolling text, can load a `textfile`. On the main menu use `CExRichText`: `RichText` breaks after `toggle mat_aaquality`. |
+| `CAutoFittingLabel` | Shrinks its font to fit. |
+| `URLLabel` | Clickable link (`URLText`). |
+| `TextEntry` | Can't feed logged state, and on the main menu it can't be typed in. |
 
 ## Buttons and inputs
 
-| ControlName                                  | Use                                                                                                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CExButton`                                  | TF2 button: `command`, `border_default`/`_armed`/`_selected`/`_disabled`, colors per state, sounds. Can be the visible control itself or an invisible click area over other panels. |
-| `CExImageButton`                             | `CExButton` with an image (`image_default`, `image_armed`, `image_selected`, `SubImage` block).                                                        |
-| `Button`                                     | Engine button.                                                                                                                                         |
-| `CImageButton`                               | Old TF2 image button (`activeimage`, `inactiveimage`). Stock files call it `ImageButton`, but the factory name is `CImageButton`. **Use `CExImageButton` for new buttons.** In the SDK, setting `inactiveimage` without `activeimage` can crash the game, `inactivedrawcolor` colors the active image, and another panel using the same image can change its size. Its few extras, such as text drawn over the image, rarely matter. Keep it where code expects it. Only `client.dll` registers either control, so don't use them in engine dialogs. There, put a transparent `Button` over an `ImagePanel`. |
-| `CheckButton`, `CExCheckButton`              | A checkbox. Not saved anywhere by itself, but a file can set `selected`. Runs the same `command` when checked and unchecked. `CExCheckButton` adds nothing a file can use and ignores `fgcolor` (use `defaultFgColor_override`). Engine dialogs can't create it. |
-| `CvarToggleCheckButton`                      | A checkbox for a cvar (`cvar_name`). **Add `"command" "ApplyChanges"` so that clicking it sets the cvar to 0 or 1 right away** (user-tested in the options window). Without it, a click doesn't change the cvar unless code applies it. It can't run aliases. Only archived cvars are saved across restarts. The text only changes color on hover while it's off (user-tested), because `Button` ignores the hover while selected. With mouse input off, it still follows the cvar every frame, so it can be a display under a click button (user-tested on the pause menu). See `custom-controls.md`. |
-| `RadioButton`                                | Grouped by parent and `tabPosition` (`SubTabPosition` is the arrow-key order). **Never runs its `command`.** Use it as a display: log `selected` and put a `CExButton` over it. |
-| `ComboBox`                                   | Engine dropdown. Items come from code, so HUDs build their own dropdowns (`custom-controls.md`).                                                       |
-| `Slider`, `CCvarSlider`                      | Only code can read a `Slider`'s value, so HUDs need `CCvarSlider`, which sets a cvar when released (`cvar_name`, `minvalue`, `maxvalue`). For other settings, fake a stepped slider (`custom-controls.md`). |
-| `ToggleButton`, `ExpandButton`               | `ToggleButton` stays on, and `ExpandButton` is an arrow that points right or down. A file can set `selected`, so use them as displays with a `CExButton` on top. |
-| `MenuButton`                                 | Opens a menu that has to come from code. |
+| ControlName | Use |
+| --- | --- |
+| `CExButton` | TF2 button: `command`, borders and colors per state, sounds. The visible control or an invisible click area. |
+| `CExImageButton` | `CExButton` with `image_default`, `image_armed`, `image_selected` and a `SubImage` block. |
+| `Button` | Engine button. In engine dialogs, a transparent `Button` over an `ImagePanel` replaces an image button. |
+| `CImageButton` | Old TF2 image button (stock files misname it `ImageButton`). Keep it where code expects it; **use `CExImageButton` for new buttons** (`inactiveimage` without `activeimage` can crash the game). |
+| `CheckButton`, `CExCheckButton` | Checkbox. Not saved by itself; a file can set `selected`. Runs the same `command` checked or unchecked. `CExCheckButton` ignores `fgcolor` (use `defaultFgColor_override`) and adds nothing else. |
+| `CvarToggleCheckButton` | Checkbox for a cvar (`cvar_name`). **Needs `"command" "ApplyChanges"`** to set the cvar on click. Can't run aliases. Only archived cvars survive restarts. Its text only changes color on hover while off. With mouse input off, it still follows the cvar every frame, so it can be a display under a click button (`custom-controls.md`). |
+| `RadioButton` | **Never runs its `command`.** Use it as a display: log `selected` and put a `CExButton` over it. Grouped by parent and `SubTabPosition`. |
+| `ToggleButton`, `ExpandButton` | Displays (a file can set `selected`) under a `CExButton`. `ExpandButton` is an arrow pointing right or down. |
+| `CCvarSlider` | Sets a cvar when released (`cvar_name`, `minvalue`, `maxvalue`). Only code can read a plain `Slider`. For other settings, fake a stepped slider. |
+| `ComboBox`, `MenuButton` | Their items come from code. Build dropdowns yourself (`custom-controls.md`). |
 
 ## Images and graphics
 
-| ControlName                                             | Use                                                                                                             |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `ImagePanel`                                            | Draws a material (`image`, relative to `materials/vgui/`). `scaleImage`, `tileImage`, `drawcolor`, `fillcolor`. |
-| `CTFImagePanel`                                         | `ImagePanel` that swaps image by team (`teambg_1`, `teambg_2` red, `teambg_3` blue).                            |
-| `ScalableImagePanel`                                    | Nine-slice image (`src_corner_*`, `draw_corner_*`). Good for rounded boxes at any size.                         |
-| `CIconPanel`                                            | Draws an icon from `scripts/mod_textures.txt` (`icon`).                                                         |
-| `CircularProgressBar`                                   | A circular image filled up to `progress`. A file can set a fixed value. |
-| `RotatingProgressBar`                                   | An image that turns from `start_degrees` towards `end_degrees` at `approach_speed` degrees per second when its settings are applied. `progress` sets how far it goes. It turns even while hidden, so a short turn can finish before anyone sees it. For a spinner, use `progress 1` and a very large `end_degrees`. The `rotating_*` values are in real pixels. |
-| `ContinuousProgressBar`, `ProgressBar`                  | Bars. A file can set a fixed `progress` (0 to 1). To move a bar, code sets `progress` or the dialog variable named by `variable` (a whole number from 0 to 100, not a cvar). `AnalogBar` and `ContinuousAnalogBar` are in the SDK but not in the live game. |
-| `AnimatingImagePanel`                                   | Shows a numbered set of images, but only code can start the animation. Use an `ImagePanel` with an animated VMT instead. |
-| `CBitmapImagePanel`                                     | Works with this exact name (user-tested in the options window). Its one real extra is `preserveAspectRatio`, which fits an image without stretching it, plus `imageAlignment`. Otherwise use `ImagePanel` with `scaleImage 1` and a panel that matches the image's shape (such as `wide "o1"` for a square). |
-| `CTFParticlePanel`                                      | Plays particle effects in a panel (`ParticleEffects` sub-block).                                                |
-| `CModelPanel`, `CBaseModelPanel`, `CTFPlayerModelPanel` | 3D models (`model` sub-block, `fov`, `angles_*`, `origin_*`).                                                   |
-| `CItemModelPanel`                                       | Item icon and name (`itemmodelpanel` sub-block).                                                                |
-| `CAvatarImagePanel`                                     | Steam avatar (`scaleImage`); the player comes from code.                                                        |
-| `CTFLogoPanel`                                          | TF2 logo with animation.                                                                                        |
-| `CExplanationPopup`                                     | Tutorial-style callout (`explanation_title`, `explanation_body`, `next_explanation`).                           |
+| ControlName | Use |
+| --- | --- |
+| `ImagePanel` | Draws a material (`image`, relative to `materials/vgui/`): `scaleImage`, `tileImage`, `drawcolor`, `fillcolor`. |
+| `CTFImagePanel` | `ImagePanel` that swaps image by team (`teambg_1`, `teambg_2` red, `teambg_3` blue). |
+| `ScalableImagePanel` | Nine-slice image (`src_corner_*`, `draw_corner_*`) for boxes at any size. |
+| `CBitmapImagePanel` | `preserveAspectRatio` fits an image without stretching, plus `imageAlignment`. Otherwise use `ImagePanel` with `scaleImage 1`. |
+| `CIconPanel` | An icon from `scripts/mod_textures.txt` (`icon`). |
+| `CircularProgressBar` | A circular image filled to a fixed `progress`. |
+| `RotatingProgressBar` | Turns from `start_degrees` towards `end_degrees` at `approach_speed` deg/s when its settings apply, even while hidden. Spinner: `progress 1` and a huge `end_degrees`. `rotating_*` values are real pixels. |
+| `ContinuousProgressBar`, `ProgressBar` | Bars. A file can set a fixed `progress` (0 to 1). Moving one needs code (`progress` or the dialog variable named by `variable`). `AnalogBar` and `ContinuousAnalogBar` aren't in the live game. |
+| `AnimatingImagePanel` | Only code starts it. Use an `ImagePanel` with an animated VMT. |
+| `CTFParticlePanel` | Particle effects (`ParticleEffects` block). |
+| `CModelPanel`, `CBaseModelPanel`, `CTFPlayerModelPanel` | 3D models (`model` block, `fov`, `angles_*`, `origin_*`). |
+| `CItemModelPanel` | Item icon and name (`itemmodelpanel` block). |
+| `CAvatarImagePanel` | Steam avatar; the player comes from code. |
+| `CTFLogoPanel` | Animated TF2 logo. |
+| `CExplanationPopup` | Tutorial callout (`explanation_title`, `explanation_body`, `next_explanation`). |
 
-## HUD elements and code panels
+## HUD elements
 
-HUD elements (`HudPlayerHealth`, `HudWeaponAmmo`, `CHudAccountPanel`, `HudKillStreak`, ...) are placed in `scripts/hudlayout.res`. Their contents come from their own `resource/ui/*.res`. Labels inside elements often show `%variables%` the element fills in (`%Health%`, `%Ammo%`). Only the names that element's code sets work. Search the stock file or the SDK (`src/game/client/tf/`) for them.
+HUD elements (`HudPlayerHealth`, `HudWeaponAmmo`, `CHudAccountPanel`, ...) are placed in `scripts/hudlayout.res`, and their contents come from their own `resource/ui/*.res`. Their labels can show `%variables%` (`%Health%`, `%Ammo%`), but only names that element's code sets: search the stock file or `src/game/client/tf/`.
 
-The SDK's full factory list (`DECLARE_BUILD_FACTORY` in `src/game/client/` and `src/vgui2/vgui_controls/`) has about 160 names. If a file in the game uses a `ControlName` that isn't listed here, search the SDK for its class before assuming what it accepts.
+The SDK has about 160 factory names (`DECLARE_BUILD_FACTORY` in `src/game/client/` and `src/vgui2/vgui_controls/`). For a `ControlName` not listed here, search the SDK for its class before assuming what it accepts.

@@ -1,6 +1,6 @@
 # VMTs: #base log, texture swaps and proxy maths
 
-A `.vmt` is a KeyValues file, so `#base` works in it exactly as in `.res` files: the file's own keys win, then bases top to bottom (see `base-log.md`). A HUD can override any game material by placing a VMT at the same path under `materials/`, and can make that material configurable by `#base`ing a logged file.
+A `.vmt` is KeyValues, so `#base` works as in `.res` files: own keys win, then bases top to bottom (`base-log.md`). A HUD overrides a game material by placing a VMT at the same path under `materials/`, and makes it configurable by `#base`ing a logged file.
 
 ## The configurable-material pattern
 
@@ -15,8 +15,8 @@ A `.vmt` is a KeyValues file, so `#base` works in it exactly as in `.res` files:
 {}
 ```
 
-- Keep the overriding file to `#base` lines plus an empty shader block. The shader name in that block is the one used, and the base files' root names are ignored.
-- The `_def.vmt` holds every key the material needs. Variant files only hold what changes:
+- The overriding file holds only `#base` lines and an empty shader block. That block's shader name is used; the bases' root names are ignored.
+- `_def.vmt` holds every key the material needs. Variants hold only what changes:
 
 ```
 // materials/effects/t/red.vmt
@@ -30,39 +30,37 @@ alias mh_trail_red   "mh_trail_clear; mh_trail_log; echo #base; echo ../../custo
 alias mh_trail_default "mh_trail_clear"
 ```
 
-- Swap a **texture** the same way: the variant sets `$basetexture`.
-- Set a **scalar variable** inline, without a variant file: `echo x; echo {; echo $enableRainbow; echo 1; echo }` writes a block whose `$enableRainbow` beats the default.
-- Set a **vector variable** (`"[1 0 0]"`, `"{255 0 0}"`) through a variant file and a pointer, since a logged value can't contain spaces.
+- **Texture:** the variant sets `$basetexture`.
+- **Scalar variable:** inline, no variant file: `echo x; echo {; echo $enableRainbow; echo 1; echo }`.
+- **Vector variable** (`"[1 0 0]"`, `"{255 0 0}"`): a variant file and a pointer, since logged values can't contain spaces.
 
 ### Path depth in VMTs
 
-VMT `#base` paths don't count the same way as `.res` paths. Working VMTs in a tested HUD (jumphud) use `../` × (folders between `materials/` and the file + 2) to reach `tf/`:
+VMT `#base` paths need `../` × (folders between `materials/` and the file + 2) to reach `tf/`:
 
-| VMT                                           | To reach `tf/cfg/myhud/x.txt`    |
-| --------------------------------------------- | -------------------------------- |
-| `materials/effects/x.vmt`                     | `../../../cfg/myhud/x.txt`       |
-| `materials/speedo/colors/x.vmt`               | `../../../../cfg/myhud/x.txt`    |
+| VMT | To reach `tf/cfg/myhud/x.txt` |
+| --- | --- |
+| `materials/effects/x.vmt` | `../../../cfg/myhud/x.txt` |
+| `materials/speedo/colors/x.vmt` | `../../../../cfg/myhud/x.txt` |
 | `materials/models/weapons/w_stickybomb/x.vmt` | `../../../../../cfg/myhud/x.txt` |
 
-In that HUD, speedo `main.vmt` files, which are themselves `#base`d by another VMT, use one more `../` for some paths and still work. **When adding a VMT, copy the depth from a working VMT at the same depth in the HUD, then confirm in-game.** If a VMT option doesn't apply, try one `../` more or fewer before suspecting anything else.
-
-Paths in VMT chains grow with nesting just like `.res` chains. Keep names short and keep proxy logic in a shallow folder (for example `materials/speedo/`) rather than deep beside the textures.
+This isn't fully understood: VMTs that are themselves `#base`d by another VMT have worked with one more `../`. **Copy the depth from a working VMT at the same depth in the HUD**, and if an option doesn't apply, try one `../` more or fewer first. Paths grow with nesting as in `.res` chains, so keep proxy logic in a shallow folder (`materials/speedo/`).
 
 ### Applying material changes
 
-- `mat_reloadmaterial <path under materials/ without .vmt>` reloads one material, and `mat_reloadallmaterials` reloads all of them. **Both need `sv_cheats 1`.**
-  - On the main menu there's no server, so the button can turn cheats on first: `"command" "engine sv_cheats 1; exec mh_reloadmats"`.
-  - In-game they only work on servers with `sv_cheats 1` (jump servers usually are). Elsewhere, options that need a full material reload apply on the next game launch, so tell the user that.
+- **`hud_reloadscheme` and `toggle mat_aaquality` never reread a VMT**, whether the change is in a logged file, a base or the VMT itself. Use `mat_reloadmaterial <path under materials/, no .vmt>` or `mat_reloadallmaterials`, a map change, or a restart. A material that hadn't been drawn yet can look as if a reload applied it.
+- **Both reload commands need `sv_cheats 1`.**
+  - On the main menu there's no server, so a button can turn cheats on first: `"command" "engine sv_cheats 1; exec mh_reloadmats"`.
+  - In-game they only work on servers with cheats on (jump servers usually). Elsewhere the option applies at the next launch: say so in the option.
   - Keep a script listing every configurable material (`cfg/mh_reloadmats.cfg`, one `mat_reloadmaterial` per line) and run it after any material option.
-- **`hud_reloadscheme` doesn't reread a VMT.** Tested at the main menu with a proxy (`Equals` copying `$myalpha` into `$alpha`) on an `ImagePanel`: a new `$myalpha` in a `#base`d logged file, in the base VMT or in the VMT's own block didn't apply after `hud_reloadscheme`, nor after `hud_reloadscheme; toggle mat_aaquality`. Neither did a logged `$basetexture`. `mat_reloadmaterial` applied them all, and so did loading a map. The same held in a real HUD: changing jumphud's still-preview `$debugSpeed` (read by `SelectFirstIfNonZero` into `$frame`) from 1100 to 4321 left the menu showing 1100 after `hud_reloadscheme`, and `mat_reloadmaterial` showed 4321. An earlier note said `hud_reloadscheme` applied a changed `$width`; that didn't reproduce. A material that hadn't been drawn yet, or a test after a restart or a map load, would look as if the reload had applied it. So a menu option that changes a VMT needs `mat_reloadmaterial` (with `sv_cheats 1`), a map change or a restart, and the option should say so.
 - World and model materials:
-     - A map that packs its own copy of a texture overrides the HUD's version (check with `mat_texture_list 1`). After such a map, the HUD's material may need reloading again.
-     - Overridden tool textures (`tools/toolstrigger`, `toolsblack`) can break map compiles in Hammer for the user. Document this.
-     - Some world/model material options fail on Linux, cause unknown. Ship the commented-out `#base` lines shown above so Linux users can pick an option by hand.
+  - A map that packs its own copy of a texture overrides the HUD's (check with `mat_texture_list 1`), and the HUD's may need reloading after it.
+  - Overriding tool textures (`tools/toolstrigger`, `toolsblack`) can break the user's map compiles in Hammer. Document it.
+  - Some world and model material options fail on Linux, cause unknown. Ship the commented-out `#base` lines shown above.
 
 ## Material proxies
 
-Proxies run code each frame the material is drawn and write the results into material variables. A HUD can use them to do arithmetic with player data and drive textures from it, such as speedometers.
+Proxies run each frame the material draws and write results into material variables, so a HUD can do arithmetic on player data and drive textures with it.
 
 ```
 "UnlitGeneric"
@@ -70,7 +68,7 @@ Proxies run code each frame the material is drawn and write the results into mat
     "$basetexture" "vgui/replay/thumbnails/mh/digits"
     "$translucent" "1"
     "$v"     "0"          // declare every variable you use
-    "$10"   "10"         // srcVar* can't take literals, so constants are variables
+    "$10"    "10"         // srcVar* can't take literals, so constants are variables
     "$translate" "[0 0]"
     "Proxies"
     {
@@ -81,67 +79,60 @@ Proxies run code each frame the material is drawn and write the results into mat
 }
 ```
 
-- Proxies run top to bottom, every frame the material renders. Variables keep their values between frames, so you can store previous values (`$prev_x`) and timers.
-- **Literals work in some keys and not others** (`game/client/functionproxy.cpp`, `mathproxy.cpp`):
-  - `srcVar1`, `srcVar2`, `resultVar`, `lessEqualVar`, `greaterVar` and the `TextureTransform`/`MatrixRotate` `*Var` keys are always looked up as variable names (`FindVar`). A literal like `"srcVar2" "10"` looks for a variable called `10`, finds none, and `Init` fails. **The whole proxy is then skipped** (at most a console warning), so its `resultVar` never changes. That's the "sometimes it doesn't work" case.
-  - Keys read through `CFloatInput` accept either a number or a variable: `Clamp` `min`/`max`, `WrapMinMax`/`UniformNoise`/`Exponential` `minVal`/`maxVal`, `Exponential` `scale`/`offset`, `Sine` `sineMin`/`sineMax`/`sinePeriod`/`timeOffset`, `LinearRamp` `rate`/`initialValue`, `MatrixRotate` `angle`. If the text parses as a number (`sscanf %f`), it's used as a constant.
-  - `scale` on `PlayerSpeed`/`PlayerPosition` and similar is a plain number.
-  - For the variable-only keys, declare constants (`"$0" "0"`, `"$1" "1"`, `"$10" "10"`) in a shared constants file and `#base` it.
+- Proxies run top to bottom every rendered frame. Variables keep their values between frames, so you can store previous values and timers.
+- **Literals only work in some keys:**
+  - `srcVar1`, `srcVar2`, `resultVar`, `lessEqualVar`, `greaterVar` and the `*Var` keys of `TextureTransform`/`MatrixRotate` are always variable names. A literal (`"srcVar2" "10"`) looks for a variable named `10`, and **the whole proxy is silently skipped**. Declare constants (`"$0" "0"`, `"$1" "1"`, `"$10" "10"`) in a shared constants file and `#base` it.
+  - These take a number or a variable: `Clamp` `min`/`max`; `WrapMinMax`/`UniformNoise`/`Exponential` `minVal`/`maxVal`; `Exponential` `scale`/`offset`; `Sine` `sineMin`/`sineMax`/`sinePeriod`/`timeOffset`; `LinearRamp` `rate`/`initialValue`; `MatrixRotate` `angle`.
+  - `scale` on `PlayerSpeed`/`PlayerPosition` is a plain number.
 - Index vector components with `$pos[0]`.
-- Each loaded VMT runs its own copy of the proxies with its own variables. To draw variations of the same logic (each digit position, left and right copies), give each one a small VMT that sets a flag and `#base`s the shared logic file. The logic reads the flag to change what it does:
+- **Each loaded VMT runs its own copy of the proxies.** For variations of the same logic (each digit, left and right copies), give each a small VMT that sets a flag and `#base`s the shared logic, which reads the flag:
 
   ```
   // materials/speedo/h/d_l.vmt: the left digit
-  "#base" "main.vmt"          // shared variables, proxies and the $isLeft-driven branches
+  "#base" "main.vmt"          // shared variables and proxies; declares "$isLeft" "0"
   "UnlitGeneric" { "$isLeft" "1" }
   ```
 
-  `main.vmt` declares `"$isLeft" "0"` and uses it in its maths (for example multiplying the left-digit result by `$isLeft`). `d_l.vmt` beats that default because a file's own keys outrank its bases.
+### Proxy reference
 
-### Proxy reference (from `game/client/mathproxy.cpp`, `proxyplayer.cpp`, `matrixproxy.cpp`)
-
-| Proxy                                            | Keys                                                                                                | Result                                                                                                      |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `Add`, `Subtract`, `Multiply`, `Divide`          | `srcVar1`, `srcVar2`, `resultVar`                                                                   | arithmetic                                                                                                  |
-| `Equals`                                         | `srcVar1`, `resultVar`                                                                              | copy                                                                                                        |
-| `Abs`, `Frac`, `Int`                             | `srcVar1`, `resultVar`                                                                              | abs, fractional part, truncation                                                                            |
-| `Clamp`                                          | `srcVar1`, `min`, `max`, `resultVar`                                                                | clamp (min/max may be variables)                                                                            |
-| `LessOrEqual`                                    | `srcVar1`, `srcVar2`, `lessEqualVar`, `greaterVar`, `resultVar`                                     | if src1 ≤ src2 then lessEqualVar else greaterVar: the only branch                                           |
-| `SelectFirstIfNonZero`                           | `srcVar1`, `srcVar2`, `resultVar`                                                                   | src1 if non-zero else src2                                                                                  |
-| `WrapMinMax`                                     | `srcVar1`, `minVal`, `maxVal`, `resultVar`                                                          | wrap into a range (use for modulo)                                                                          |
-| `Exponential`                                    | `srcVar1`, `minVal`, `maxVal`, `scale`, `offset`, `resultVar`                                       | `scale * exp(src + offset)`, clamped                                                                        |
-| `Sine`                                           | `sineMin`, `sineMax`, `sinePeriod`, `timeOffset`, `resultVar`                                       | oscillation over time                                                                                       |
-| `LinearRamp`                                     | `rate`, `initialValue`, `resultVar`                                                                 | grows with time                                                                                             |
-| `UniformNoise`                                   | `minVal`, `maxVal`, `resultVar`                                                                     | random each frame                                                                                           |
-| `GaussianNoise`                                  | `mean`, `halfwidth`, `minVal`, `maxVal`, `resultVar`                                                | random each frame                                                                                           |
-| `CurrentTime`                                    | `resultVar`                                                                                         | seconds since the map started                                                                               |
-| `PlayerSpeed`                                    | `scale`, `resultVar`                                                                                | local player's speed (u/s)                                                                                  |
-| `PlayerPosition`                                 | `scale`, `resultVar`                                                                                | local player's position (vector)                                                                            |
-| `PlayerView`, `PlayerProximity`                  | `scale`, `resultVar`                                                                                | how much the player faces / how far the player is from the entity drawing the material: models only, not UI |
-| `EntitySpeed`, `EntityRandom`, `PlayerTeamMatch` | `resultVar`                                                                                         | entity-bound; models only                                                                                   |
-| `TextureTransform`                               | `centerVar`, `scaleVar`, `rotateVar`, `translateVar`, `resultVar` (usually `$basetexturetransform`) | moves the texture                                                                                           |
-| `MatrixRotate`                                   | `axisVar`, `angle`, `resultVar`                                                                     | rotation matrix                                                                                             |
-| `TextureScroll`                                  | `textureScrollVar`, `textureScrollRate`, `textureScrollAngle`                                       | scroll over time                                                                                            |
-| `AnimatedTexture`                                | `animatedTextureVar`, `animatedTextureFrameNumVar`, `animatedTextureFrameRate`                      | play `.vtf` frames                                                                                          |
-| `ToggleTexture`                                  | `toggleTextureVar`, `toggleTextureFrameNumVar`, `toggleShouldWrap`                                  | set the frame from a variable                                                                               |
+| Proxy | Keys | Result |
+| --- | --- | --- |
+| `Add`, `Subtract`, `Multiply`, `Divide` | `srcVar1`, `srcVar2`, `resultVar` | arithmetic |
+| `Equals` | `srcVar1`, `resultVar` | copy |
+| `Abs`, `Frac`, `Int` | `srcVar1`, `resultVar` | abs, fractional part, truncation |
+| `Clamp` | `srcVar1`, `min`, `max`, `resultVar` | clamp |
+| `LessOrEqual` | `srcVar1`, `srcVar2`, `lessEqualVar`, `greaterVar`, `resultVar` | src1 ≤ src2 ? lessEqualVar : greaterVar (the only branch) |
+| `SelectFirstIfNonZero` | `srcVar1`, `srcVar2`, `resultVar` | src1 if non-zero, else src2 |
+| `WrapMinMax` | `srcVar1`, `minVal`, `maxVal`, `resultVar` | wrap into a range (modulo) |
+| `Exponential` | `srcVar1`, `minVal`, `maxVal`, `scale`, `offset`, `resultVar` | `scale * exp(src + offset)`, clamped |
+| `Sine` | `sineMin`, `sineMax`, `sinePeriod`, `timeOffset`, `resultVar` | oscillation over time |
+| `LinearRamp` | `rate`, `initialValue`, `resultVar` | grows with time |
+| `UniformNoise` | `minVal`, `maxVal`, `resultVar` | random each frame |
+| `GaussianNoise` | `mean`, `halfwidth`, `minVal`, `maxVal`, `resultVar` | random each frame |
+| `CurrentTime` | `resultVar` | seconds since the map started |
+| `PlayerSpeed` | `scale`, `resultVar` | local player's speed (u/s) |
+| `PlayerPosition` | `scale`, `resultVar` | local player's position (vector) |
+| `PlayerView`, `PlayerProximity`, `EntitySpeed`, `EntityRandom`, `PlayerTeamMatch` | `resultVar` (`scale` for the first two) | bound to the entity drawing the material: models only, not UI |
+| `TextureTransform` | `centerVar`, `scaleVar`, `rotateVar`, `translateVar`, `resultVar` (usually `$basetexturetransform`) | moves the texture |
+| `MatrixRotate` | `axisVar`, `angle`, `resultVar` | rotation matrix |
+| `TextureScroll` | `textureScrollVar`, `textureScrollRate`, `textureScrollAngle` | scroll over time |
+| `AnimatedTexture` | `animatedTextureVar`, `animatedTextureFrameNumVar`, `animatedTextureFrameRate` | play `.vtf` frames |
+| `ToggleTexture` | `toggleTextureVar`, `toggleTextureFrameNumVar`, `toggleShouldWrap` | set the frame from a variable |
 
 ### Techniques
 
-- **if/else:** compute a 0/1 flag with `LessOrEqual` (`lessEqualVar "$1"`, `greaterVar "$0"`), then `Multiply` values by the flag and `Add` them up.
-- **Throttle updates:** proxies run every rendered frame, so a value that's recomputed each frame flickers. Pick a fixed update rate instead: `$framerate` is a constant the HUD author declares (for example `"$framerate" "24"` in a `const/framerate.vmt` that the logic `#base`s), not the game's FPS. Each frame:
-  1. `Divide` `$1` by `$framerate` → `$interval` (seconds between updates).
+- **if/else:** compute a 0/1 flag with `LessOrEqual` (`lessEqualVar "$1"`, `greaterVar "$0"`), `Multiply` each value by the flag or its inverse, and `Add` them.
+- **Throttle updates** (a value recomputed every frame flickers). Declare a fixed `$framerate` (e.g. `24`, in its own `#base`d file so a menu option can change it), then each frame:
+  1. `Divide` `$1` by `$framerate` → `$interval`.
   2. `CurrentTime` → `$time`. `Subtract` `$oldtime` → `$elapsed`.
-  3. `LessOrEqual` `$interval` vs `$elapsed` → a 0/1 `$update` flag.
-  4. Only when `$update` is 1, copy the new value into the shown value and set `$oldtime` to `$time` (multiply by the flag, or `SelectFirstIfNonZero`).
-  5. Reset `$oldtime` to 0 when it's greater than `$time` (a new map restarts `CurrentTime`).
+  3. `LessOrEqual` `$interval` vs `$elapsed` → `$update` (0/1).
+  4. When `$update` is 1, copy the new value into the shown one and set `$oldtime` to `$time`.
+  5. Reset `$oldtime` to 0 when it's above `$time` (a new map restarts `CurrentTime`).
+- **Precision:** `CurrentTime` grows during a map and float precision drops, so proxy timers get noisier (flicker) on long-running maps.
+- **Speedos:** `speedos.md`.
 
-  Making `$framerate` its own `#base`d file lets a menu option change the update rate with a logged pointer.
-- **Speedos** (speed maths, digits, colors by range): see `speedos.md`.
-- **Precision:** `CurrentTime` keeps growing while a map runs, and float precision drops as it grows. Proxy timers get noisier on long-running maps, which shows up as flicker in proxy-driven displays.
+### Showing proxy materials
 
-### Showing proxy materials in the HUD
-
-- They also animate in an `ImagePanel` in the options window (user-tested with `AnimatedTexture` and a `Sine` fade on `$alpha`). Proxies that read player data haven't been tested there. For examples, see `examples.md`.
-- Display them with an `ImagePanel` (`"image" "../speedo/h_sol/d_l"`, relative to `materials/vgui/`) in a HUD element or in hudlayout.
-- A proxy VMT can live anywhere under `materials/` (like a `materials/speedo/` folder) and still works on `sv_pure` servers, as long as its texture is in `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` and the VMT was loaded before joining, by a hudlayout panel or a main menu preload (see `animations-and-scripts.md`, "Custom textures and sv_pure").
-- `$ignorez 1`, `$translucent 1`, `$vertexcolor 1` and `$no_fullbright 1` are the usual flags for UI materials.
+- Use an `ImagePanel` (`"image" "../speedo/h_sol/d_l"`) in a HUD element or in hudlayout. Proxies animate in the options window too; ones that read player data are _untested_ there.
+- A proxy VMT can live anywhere under `materials/` and still work on `sv_pure` servers, if its texture is in an exempt folder and the VMT was loaded before joining (`hud-basics.md`, "sv_pure").
+- Usual UI flags: `$ignorez 1`, `$translucent 1`, `$vertexcolor 1`, `$no_fullbright 1`.

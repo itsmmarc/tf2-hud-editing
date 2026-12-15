@@ -1,10 +1,10 @@
 # #base and #base log
 
-`#base` lets a file pull in keys from another file. "#base log" is the trick of writing that other file from the console at runtime: `con_logfile` sends console output to a file, `echo` writes the content, and `sixense_write_bindings` empties the file first. The HUD's static files `#base` those logged files, so a button can change any layout, color, menu page or material, and the choice survives restarts.
+`#base` pulls keys from another file. "#base log" writes that other file from the console at runtime: `sixense_write_bindings` empties it, `con_logfile` sends console output to it, and `echo` writes the content. The HUD's static files `#base` the logged files, so a button can change any layout, color, menu page or material, and the choice survives restarts.
 
-The code below calls the HUD's command prefix `mh_` and its folder `myhud`. Use the HUD's own.
+The examples use prefix `mh_` and HUD folder `myhud`. Use the HUD's own.
 
-## How #base merges (`KeyValues.cpp`, `RecursiveMergeKeyValues`)
+## How #base merges
 
 ```
 "#base" "a.res"
@@ -12,38 +12,34 @@ The code below calls the HUD's command prefix `mh_` and its folder `myhud`. Use 
 "Root" { "Panel" { "xpos" "10" } }
 ```
 
-- **Priority:** the file's own keys win. Then `a.res`, then `b.res`. A key or block already present is kept, and anything new from a base is added. Bases of bases are resolved when that base loads, so they rank straight after it.
-- **Root names are ignored.** The base's root block's _children_ merge into this file's root. In `X{Panel{visible 1}}`, `X` is the root key and `{...}` its value, so `X` can be any word.
-- **Block names merge whatever their case.** The merge compares names with `strcmp`, but KeyValues keeps names in a case-insensitive symbol table, so `GetName()` returns the same spelling for `"panel"` and `"Panel"` and they match. Tested in-game: a logged block `ct_case` changed the label `CT_Case` and kept the rest of its settings. Still copy panel names exactly, case included, so `grep` finds every use.
-- **A missing or empty base file is skipped silently.** Only a developer message is printed (`Couldn't load included keyvalue file`). So:
-     - _An empty file must mean the default._ Clearing a file is how you return to the default, and a fresh install with no files behaves the same as a cleared one.
-     - A wrong path fails silently too. When something doesn't apply, check the path first (see `recipes.md`).
-- `#base` lines must sit outside every block. Put them at the top of the file.
+- **Priority:** the file's own keys win, then `a.res`, then `b.res`. A key or block already present is kept, and anything new is added. A base's own bases rank straight after it.
+- **Root names are ignored.** In `X{Panel{visible 1}}`, `X` can be any word: only its children merge.
+- **Block names match whatever their case**, but copy names exactly anyway so `grep` finds every use.
+- **A missing or empty base is skipped silently** (only `developer 1` prints `Couldn't load included keyvalue file`). So an empty file must mean the default: clearing a file returns to the default, and a fresh install with no files behaves the same. A wrong path fails silently too.
+- `#base` lines sit outside every block, at the top.
 
 ## #base paths
 
-`ParseIncludedKeys` takes the folder part of the including file's path, as it was loaded, and appends the `#base` string to it _without normalizing it_. Then:
+Paths are appended to the folder of the file with the `#base` line, without normalizing. Count `../` up to `tf/`:
 
-- **Paths are relative to the folder of the file with the `#base` line.** Count `../` up to `tf/`:
+| File with the `#base` | Path to `tf/cfg/myhud/x.txt` |
+| --- | --- |
+| `resource/clientscheme.res` | `../../../cfg/myhud/x.txt` |
+| `resource/ui/x.res` | `../../../../cfg/myhud/x.txt` |
+| `resource/ui/custom/menu/x.res` | `../../../../../../cfg/myhud/x.txt` |
+| `scripts/hudlayout.res` | `../../../cfg/myhud/x.txt` |
+| `tf/cfg/myhud/x.txt` (a logged file pointing back into the HUD) | `../../custom/myhud/resource/ui/x.res` |
 
-     | File with the `#base`                                           | Path to `tf/cfg/myhud/x.txt`           |
-     | --------------------------------------------------------------- | -------------------------------------- |
-     | `resource/clientscheme.res`                                     | `../../../cfg/myhud/x.txt`             |
-     | `resource/ui/x.res`                                             | `../../../../cfg/myhud/x.txt`          |
-     | `resource/ui/custom/menu/x.res`                                 | `../../../../../../cfg/myhud/x.txt`    |
-     | `scripts/hudlayout.res`                                         | `../../../cfg/myhud/x.txt`             |
-     | `tf/cfg/myhud/x.txt` (a logged file pointing back into the HUD) | `../../custom/myhud/resource/ui/x.res` |
-
-- **Nested bases join their paths together.** A logged file `#base`d from `resource/ui/x.res` that `#base`s a HUD file is loaded as `resource/ui/../../../../cfg/myhud/x.txt`, and its own `#base` is appended to that. Each level makes the string longer.
-- **The joined path is capped at 512 characters, and the operating system's own limit is about 260 on Windows. A path over either limit fails silently.** Keep folder and file names short, keep `#base` chains shallow, and keep files that `#base` each other close together. If an option works for some users and not others, a long install path is a likely cause.
-- VMTs count differently. See `vmt.md`.
-- A path that goes up to `custom/` and back down by name (`../../../../custom/myhud/...`) only resolves if the HUD folder has exactly that name. This can be used as a folder-name check (see `custom-controls.md`).
+- **Nested bases join their paths.** A logged file `#base`d from `resource/ui/x.res` loads as `resource/ui/../../../../cfg/myhud/x.txt`, and its own `#base` is appended to that.
+- **Joined paths over 512 characters, or about 260 on Windows, fail silently.** Keep folder and file names short, chains shallow, and files that `#base` each other close together. If an option works for some users and not others, suspect a long install path.
+- VMTs count differently (`vmt.md`).
+- `../../custom/myhud/...` only resolves if the HUD folder has exactly that name, which also makes a folder-name check (`custom-controls.md`).
 
 ## Writing a file from the console
 
 ```
-// in a cfg the HUD runs at startup, e.g. cfg/mh_setup.cfg
-con_timestamp 0                                   // otherwise every line written to a log starts with a timestamp
+// in a cfg run at startup, e.g. cfg/mh_setup.cfg
+con_timestamp 0                                   // otherwise every logged line starts with a timestamp
 alias mh_unlog "con_logfile console.log"          // stop writing to our file
 
 alias mh_ammo_clear "sixense_clear_bindings; sixense_write_bindings myhud/mh_ammo.txt"
@@ -54,65 +50,59 @@ alias mh_ammo_center  "mh_ammo_clear; mh_ammo_log; echo #base; echo ../../custom
 ```
 
 ```
-// resource/ui/hudammoweapons.res: a wrapper holding only #base lines
+// resource/ui/hudammoweapons.res: a wrapper of #base lines only
 "#base" "../../../../cfg/myhud/mh_ammo.txt"     // logged option, first so it wins
 "#base" "hudammoweapons_base.res"               // the real default layout, last
 ```
 
-**Never put the real content in the file holding the `#base` lines.** Its own keys outrank every base, so a logged option could never change them. Keep the wrapper to `#base` lines only, with the logged files first and the default file last.
+**Never put content in the wrapper.** Its own keys outrank every base, so no logged option could change them.
 
-A button runs it: `"Command" "engine mh_ammo_center; hud_reloadscheme"`.
+A button runs it: `"command" "engine mh_ammo_center; hud_reloadscheme"`.
 
-### The commands
+| Command | Path relative to | Notes |
+| --- | --- | --- |
+| `sixense_clear_bindings; sixense_write_bindings <path>` | `tf/cfg/` | Empties the file. **Only works under `tf/cfg/`.** |
+| `con_logfile <path>` | `tf/` | Appends all console output until logging changes. Write it as `cfg/<hud>/...`. |
+| `con_logfile console.log` | | Moves logging back to the default file. |
+| `exec <hud>/<file>.txt` | `tf/cfg/` | Runs a logged file as a script. Any extension. A missing file prints an error and does nothing. |
 
-| Command                                                 | Path is relative to | Notes                                                                                                                             |
-| ------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `sixense_clear_bindings; sixense_write_bindings <path>` | `tf/cfg/`           | Leaves the file completely empty. **Only works on files under `tf/cfg/`.** That's why every logged file lives in `tf/cfg/<hud>/`. |
-| `con_logfile <path>`                                    | `tf/`               | Appends all console output to the file until logging changes. Always write it as `cfg/<hud>/...`.                                 |
-| `echo <text>`                                           |                     | Prints text, so it's written to the log.                                                                                          |
-| `con_logfile console.log`                               |                     | Moves logging back to the default file.                                                               |
-| `exec <hud>/<file>.txt`                                 | `tf/cfg/`           | Runs a logged file as a script. Any extension works. A missing file prints an error and does nothing.                             |
-
-Neither `con_logfile` nor `sixense` creates folders. Create `tf/cfg/<hud>/` on first run with the demo-support recorder, which creates its output folder:
+Neither command creates folders. Create `tf/cfg/<hud>/` on first run with the demo recorder, which does, saving and restoring the user's settings around it:
 
 ```
 alias mh_mkdir "host_writeconfig mh_cfg_backup.cfg full; ds_dir cfg/myhud; ds_log 0; ds_record; ds_stop; exec mh_cfg_backup.cfg"
 ```
 
-(The `host_writeconfig` and `exec` pair saves and restores the user's settings around it.)
-
 ### Rules for what you echo
 
-- **Clear, log, echo, unlog, with nothing else in between.** Everything printed while logging goes into the file: errors, other commands' output, `hud_reloadscheme` messages. Run reloads _after_ `mh_unlog`.
-- **Echo one word or opening brace per `echo`.** The game can write the words of one `echo` in the wrong order, which corrupts the file.
-     - **Braces are separate words, even without spaces.** The console splits commands at `{ } ( ) ' :` (`CCommand`, `tier1/convar.cpp`), so `echo X{Panel{visible` has five words. In-game, an `echo` like this wrote `X { MainMenuOverride SavelocContainer { {` instead of `X { MainMenuOverride { SavelocContainer {`. It doesn't happen every time, so one good result doesn't prove it's safe.
-     - Write `echo X; echo {; echo Panel; echo {; echo visible; echo 1; echo }}`. Closing braces can share an `echo` (`echo }}`) because they're identical, so their order doesn't matter. Don't put anything else in that `echo`.
-- **Keep each command under 511 characters.** The game skips longer ones (`COMMAND_MAX_LENGTH`, `tier1/convar.h`). An alias definition is one command, including its name and everything in quotes. Separate `echo`s add up quickly, so move part of a long alias into a helper alias, or use a `#base` pointer.
-- **Each `echo` writes its own line.** That's fine for KeyValues, but `exec` runs each line as a separate command. `echo alias; echo mh_x; echo mh_y` doesn't write `alias mh_x mh_y`. When the file is `exec`d, it lists every alias, then *runs* `mh_x` and `mh_y`. In a file you'll `exec`, log only one-word commands: define an alias that does the work, and log its name.
-- **No spaces inside a value.** An alias is already in quotes and quotes can't nest, so `labelText "Two words"` is impossible. Instead:
-     - Text: define a token in `resource/chat_english.txt` (`"mh_reset_warning" "All your settings will be lost!"`) and echo `labelText; echo #mh_reset_warning`.
-     - Colors: echo a scheme color _name_ (`fgcolor_override; echo mh_Red`), not `"255 0 0 255"`.
-     - VMT vectors such as `"[1 0 0]"` and `"{255 0 0}"`: put them in a small HUD file and echo a `#base` pointer to it (see `vmt.md`).
-- **A label whose text you log needs its `font` and `fgcolor` in the complete block that loads after the log.** Applying the logged `labelText` reapplies all of the label's settings, and any key still missing after merging goes back to its default. Symptom: the logged text (a selected slot, a value) draws in the `Default` font and the scheme's default color, while the rest of the label's control looks right. User-tested with a dropdown that logged its selected value: the font changed until it was defined in the file `hudlayout.res` loads. Load the label's whole block after the logged files, as in "The skeleton" and its table of reset keys in `custom-controls.md`.
-- `;` ends a command and `//` starts a comment, so neither can be echoed. Avoid `"` entirely.
-- Keep names short. They count toward the path limit, and they're typed in many places. Alias names longer than 31 characters are rejected (`Alias name is too long`), so `<prefix><setting>_<value>` has to fit in 31.
+- **Clear, log, echo, unlog, with nothing in between.** Everything printed while logging goes into the file: errors, other output, reload messages. Run reloads after `mh_unlog`. Never start a second log before the first is unlogged.
+- **One word or opening brace per `echo`.** The words of one `echo` can be written out of order, and not every time, so one good result proves nothing. The console splits at `{ } ( ) ' :`, so braces are words even without spaces (`echo X{Panel{visible` is five words).
+  - Write `echo X; echo {; echo Panel; echo {; echo visible; echo 1; echo }}`. Closing braces can share an `echo`, with nothing else in it.
+- **Each `echo` is its own line.** Fine for KeyValues, but `exec` runs each line as a command: `echo alias; echo mh_x; echo mh_y` lists every alias, then _runs_ `mh_x` and `mh_y`. In a file you'll `exec`, log only one-word commands: the name of an alias that does the work.
+- **No spaces inside a value** (quotes can't nest inside an alias). Instead:
+  - Text: a token in `resource/chat_english.txt`, echoed as `echo labelText; echo #mh_reset_warning`.
+  - Colors: a scheme color name (`echo fgcolor_override; echo mh_Red`).
+  - VMT vectors (`"[1 0 0]"`, `"{255 0 0}"`): a small variant file and a `#base` pointer to it (`vmt.md`).
+- `;` and `//` can't be echoed. Avoid `"` entirely.
+- **At most 510 characters per command**, an alias definition included (name and quotes). Separate `echo`s add up: split long ones into helper aliases or use a pointer.
+- **A logged label needs its `font` and `fgcolor` in a complete block that loads after the log**, or the text falls back to the `Default` font and color. See "The skeleton" in `custom-controls.md`.
+- Keep names short: they count toward the path limit, and `<prefix><setting>_<value>` must fit in 31 characters.
 
 ## What to write into a logged file
 
-| Payload              | Echo                                                   | Use for                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pointer**          | `echo #base; echo ../../custom/myhud/path/variant.res` | Swapping between whole prepared variants (layouts, color sets, VMTs). The variant files live in the HUD and can hold anything, spaces included. Most robust; prefer it. |
-| **Inline KeyValues** | `echo X; echo {; echo MainMenuOverride; echo {; echo Page_Two; echo {; echo visible; echo 1; echo }}}` | Small switches, like one panel's visibility or one label's token. No extra file per option, but it can't contain spaces and it's harder to maintain.                    |
-| **Script**           | `echo mh_skeys_set_off` (the name of an alias)         | Saved state for toggles and settings that are cvars or aliases. Put the real command in an alias, such as `alias mh_skeys_set_off "alias mh_skeys_toggle mh_skeys_on"`. Define it before you `exec` the file at startup. |
+| Payload | Echo | Use for |
+| --- | --- | --- |
+| **Pointer** (preferred) | `echo #base; echo ../../custom/myhud/path/variant.res` | Swapping whole prepared variants (layouts, color sets, VMTs). Variant files can hold anything, spaces included. |
+| **Inline KeyValues** | `echo X; echo {; echo MainMenuOverride; echo {; echo Page_Two; echo {; echo visible; echo 1; echo }}}` | Small switches like one panel's visibility or one label's token. No extra file, but no spaces and harder to maintain. |
+| **Script** | `echo mh_skeys_set_off` (an alias name) | Saved state for toggles and cvar settings. The alias does the work (`alias mh_skeys_set_off "alias mh_skeys_toggle mh_skeys_on"`). Define it before you `exec` the file at startup. |
 
-Pointers and inline KeyValues are read by `#base` lines. Scripts are read by `exec`, at startup or from a button (`"command" "engine mh_x_default; exec myhud/mh_x_cur.txt; hud_reloadscheme"`: the exec'd line runs before the rest, tested in-game). One logged file should hold one kind.
+Pointers and inline KeyValues are read by `#base`. Scripts are read by `exec`, at startup or from a button: in `"engine mh_x_default; exec myhud/mh_x_cur.txt; hud_reloadscheme"` the exec'd line runs before the reload. One file holds one kind.
 
 ## Naming
 
-For each logged setting, use one file `tf/cfg/<hud>/<prefix><setting>.txt`, with aliases `<prefix><setting>_clear`, `<prefix><setting>_log` and one alias per value (`<prefix><setting>_<value>`). One file per independent setting: options that share a file overwrite each other, which is wanted only for mutually exclusive things like menu pages or an open popover.
+One file per independent setting, `tf/cfg/<hud>/<prefix><setting>.txt`, with aliases `<prefix><setting>_clear`, `_log`, and one per value (`<prefix><setting>_<value>`). Settings that share a file overwrite each other, which is only wanted for mutually exclusive things like menu pages or the open popover.
 
 ## Known problems
 
-- Some `#base` log options fail on some systems, Linux especially, and the cause isn't fully known. Path length is the main suspect (see above). Ship commented-out `#base` lines and a short Linux guide so users can pick an option by hand (see `vmt.md`).
-- Logged files only change what's loaded _after_ they're written. Apply them with a reload (see SKILL.md, "Reloading").
-- If the user deletes `tf/cfg/<hud>/`, every option falls back to its default (empty or missing file). That makes deleting the folder the reset path for a broken config.
+- Some options fail on some systems, Linux especially. Path length is the main suspect. Ship commented-out `#base` lines and a short Linux guide so users can pick an option by hand (`vmt.md`).
+- Logged files change only what's loaded after they're written, so apply them with a reload (SKILL.md, "Reloading").
+- Deleting `tf/cfg/<hud>/` returns every option to its default, which makes it the reset for a broken config.
