@@ -84,6 +84,7 @@ All values are in a 480-tall proportional space unless they use a prefix: `px = 
 | `o1`   | the other axis times 1 (square: `"tall" "40" "wide" "o1"`) |
 
 - `"proportionaltoparent" "1"` makes `f`, `p`, `r`, `c` use the parent's size instead of the screen. Almost every nested panel wants this.
+- **Sizes are truncated to whole pixels, so repeated parts can come out a pixel different.** For example, ten tiles each with a 2-unit strip along the bottom can end up 5 or 6 px thick at 1440p, depending on how each was positioned. To keep them identical, give each repeated part a fixed-size container (`"wide" "30" "tall" "30"`). Inside it, size and place everything relative to the container: `"ypos" "rs1"`, `"wide" "f0"`, `"tall" "p0.0667"`. A child that must fill a strip exactly can be clipped by a strip-sized panel, with an oversized child centered inside (`"ypos" "cs-0.5"`).
 - `zpos` sets draw order among siblings (higher on top).
 - Pinning: `pin_to_sibling`, `pin_corner_to_sibling` (`PIN_TOPLEFT`, `PIN_TOPRIGHT`, `PIN_BOTTOMLEFT`, `PIN_BOTTOMRIGHT`, `PIN_CENTER_TOP`, `PIN_CENTER_RIGHT`, `PIN_CENTER_BOTTOM`, `PIN_CENTER_LEFT`) and `pin_to_sibling_corner`. Your corner goes on the sibling's corner, then xpos/ypos push the panel _away from the sibling's corner_: positive moves right/down from a right/bottom corner and left/up from a left/top one. A chain of pinned panels is the easiest way to build lists that keep their spacing.
 - `cl_hud_minmode 1` makes the game read `<key>_minmode` versions of keys where a file defines them (for example `xpos_minmode`).
@@ -106,17 +107,63 @@ Scheme
 - Colors are `"R G B A"`. Everything else refers to them by name. **Named colors are the way to set a color through a logged file, since a logged value can't contain spaces.**
 - Font entries: `name` (the family name inside the font file, not the file name), `tall`, `weight`, `antialias`, `additive`, `outline`, `dropshadow`, `blur`, `scanlines`, `italic`, `underline`, `symbol`, `custom`, `yres "min max"` (picks the entry for the screen height), `range`. `tall` scales with screen height when the font is used proportionally.
 - `CustomFontFiles` loads `.ttf`/`.otf` files. On Linux, users may need to install the fonts system-wide.
-- **TF2 draws flat colors darker than their values.** A fill (`bgcolor_override`), a border line or text color is treated as gamma 2.2 and shown with the sRGB curve, so dark colors lose up to 6 levels: `31 32 27` shows as `25 26 20` and `40 41 34` as `35 36 28`, while mid and bright colors move by about 1. Textures (`ImagePanel`, VTF faces) are drawn exactly. Measured in-game by sampling screenshots: all 20 of a HUD's swatch colors matched this prediction to within 1 level, and a retest matched it exactly at 720p to 1440p. To show a color `c` (0–255), set `255 × decode(c / 255)^(1 / 2.2)`, where `decode` is the sRGB-to-linear curve (`((v + 0.055) / 1.055)^2.4`, or `v / 12.92` below 0.04045). This matters when matching a mockup or a texture: `31 32 27` needs `36 37 33`. Translucent colors also blend in linear light, so a light tint over a dark background shows more than in a browser and a dark shadow over a light one less (black at 50% over white came out `187`, a browser gives `128`). Prefer opaque colors worked out over the known background.
-- Borders come in two kinds: line borders (`Left`/`Right`/`Top`/`Bottom` blocks of `"1" { "color" "Name" "offset" "0 0" }`, with `inset`, `backgroundtype`) and image borders (`bordertype "scalable_image"`, `image`, `src_corner_height/width`, `draw_corner_height/width`, `color`).
-- **A line border's lines aren't 1 px.** They scale with the screen height (height / 720, 1.5 at 1080p). Measured from 1080p screenshots, every line is 2 px, and each line starts about 1.5 px after the one before, so it overlaps the previous line by a pixel and is drawn over it: one line shows 2 px, two lines 3 px (the first line's top pixel, then the second line's 2 px). So:
-  - The thinnest line a border can draw is 2 px at 1080p, even as a second line under a `"Blank"` first one.
-  - A 1 px line needs something to cover one of its pixels: a second border on another panel above it (a key's edge drawn above its highlight: edge `"1"` on top, highlight as line `"2"` of a border below, so the edge covers its first pixel), a parent panel that clips it, a texture or a font glyph. A single border with an edge and a highlight (`"1" Edge`, `"2" Highlight`) shows a 1 px edge and a 2 px highlight.
-  - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px.
-  - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses about 2 px at 1080p to a one-line edge on top.
-- **A panel's border is painted after its children** (`Panel::PaintTraverse` in the SDK; only an image border with `paintfirst 1` paints first, see `properties.md`), so a button's `border_armed` lines draw over a `CExImageButton`'s hover image (`SubImage` is a child), while the button's own text, painted before its children, is covered by the image (both tested in-game).
-- A `scalable_image` border draws the image's corners at `draw_corner_*` (proportional) and stretches the rest, so it suits shapes that must keep their size on any panel: rounded-corner masks (corners painted in the background color, see-through inside, on a panel above the control) and soft shadows (a blurred box on a panel bigger than the control, behind it).
-- Scheme files need a game restart. A preview tool such as tf2-sourcescheme-preview helps with `sourcescheme.res`.
+- **TF2 draws flat colors darker than their values.** A fill (`bgcolor_override`), a border line or text color is treated as gamma 2.2 and shown with the sRGB curve, so dark colors lose up to 6 levels: `31 32 27` shows as `25 26 20` and `40 41 34` as `35 36 28`, while mid and bright colors move by about 1. Textures (`ImagePanel`, VTF faces) are drawn exactly. Measured in-game by sampling screenshots: all 20 of a HUD's swatch colors matched this prediction to within 1 level, and a retest matched it exactly at 720p to 1440p. To show a color `c` (0–255), set `255 × decode(c / 255)^(1 / 2.2)`, where `decode` is the sRGB-to-linear curve (`((v + 0.055) / 1.055)^2.4`, or `v / 12.92` below 0.04045). This matters when matching a mockup or a texture: `31 32 27` needs `36 37 33`. Translucent colors also blend in linear light, so a light tint over a dark background shows more than in a browser and a dark shadow over a light one less (black at 25%, 50% and 75% alpha over white came out `224`, `187` and `136`, where a browser gives `191`, `128` and `64`, and white at 50% over black `188` instead of `128`). Prefer opaque colors worked out over the known background.
+- **Icon fonts:** a label centers a glyph by its advance width, not by its ink. Icons whose ink is off-center in the font, or a font with broken vertical metrics, can't line up. A copy of the font made with fontTools fixes it: give each icon the same advance, center its ink horizontally and vertically, and set sane ascent and descent. Load it under a new family name.
+- Scheme files need a game restart.
 - `#base` works in schemes too, so fonts and colors can be chosen by a logged file. They still only apply after a restart.
+
+### Borders
+
+There are two kinds of border:
+
+- **Line borders:** `Left`/`Right`/`Top`/`Bottom` blocks of `"1" { "color" "Name" "offset" "0 0" }`, with `inset` and `backgroundtype`. Line `"1"` is at the panel's edge, line `"2"` is next to it, and so on. `offset` trims the line's two ends.
+- **Image borders:** `bordertype "scalable_image"`, with `image`, `src_corner_width/height`, `draw_corner_width/height` and `color`.
+
+Line border widths:
+
+- **Each line is one unit thick, truncated to whole pixels**, and each next line starts 1 px further in and is drawn over the one before. So `N` lines measure `trunc(height / 480) + N - 1` px:
+
+  | Screen height | 1 line | 2 lines | 3 lines |
+  | ------------- | ------ | ------- | ------- |
+  | 720, 768, 900 | 1 px   | 2 px    | 3 px    |
+  | 1080, 1200    | 2 px   | 3 px    | 4 px    |
+  | 1440          | 3 px   | 4 px    | 5 px    |
+
+  Measured in-game at each height (2026-12). So:
+  - The thinnest line a border can draw is one unit (2 px at 1080p, 3 px at 1440p), even as a second line under a `"Blank"` first one.
+  - A 1 px line needs something to cover one of its pixels: a second border on another panel above it (a key's edge drawn above its highlight: edge `"1"` on top, highlight as line `"2"` of a border below, so the edge covers its first pixel), a parent panel that clips it, a texture or a font glyph. A single border with an edge and a highlight (`"1" Edge`, `"2" Highlight`) shows a 1 px edge and a one-unit highlight.
+  - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px at 1080p and 4 px at 1440p.
+  - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses one unit (2 px at 1080p, 3 px at 1440p) to a one-line edge on top.
+
+**A panel's border is painted after its children** (`Panel::PaintTraverse` in the SDK; only an image border with `paintfirst 1` paints first, see `properties.md`), so a button's `border_armed` lines draw over a `CExImageButton`'s hover image (`SubImage` is a child), while the button's own text, painted before its children, is covered by the image (both tested in-game).
+
+For an edge with an exact thickness in units, use a filled panel instead: an `EditablePanel` with `"paintbackground" "1"`, `"bgcolor_override"`, and a size in units (`"tall" "1"`). Keep it out of the area of the content it borders, so it can't cover it.
+
+`scalable_image` borders scale. The image is cut into nine pieces:
+
+- `src_corner_*` is the corner size in the image's pixels.
+- `draw_corner_*` is the corner size on screen, in proportional units, so it scales with the resolution, truncated to whole pixels (4 units drew 6, 7, 9, 10 and 12 px at 720p, 900p, 1080p, 1200p and 1440p).
+- The edges stretch the strips between the corners, and the center stretches the middle.
+- `color` tints the image. Use `"255 255 255 255"` to keep the image's own colors.
+
+Uses:
+
+- **A band that scales**, such as a hover strip 2 units thick along the bottom. Draw it in the image's bottom row of pieces, and set the band's thickness with `draw_corner_height`. Give it as `border_armed` on a button.
+- **Rounded corners.** TF2 can't clip a panel's children to rounded corners, so lay a panel over the content with a `scalable_image` border:
+  - Each corner of the image is the background color outside the arc, plus the edge stroke along it. The middle is transparent.
+  - If `src_corner` is half the image, the edge pieces sample where the corners meet, so the stroke continues along the sides.
+  - Draw the stroke `src_corner / draw_corner` pixels thick for 1 unit. For example, a 64 px corner drawn at 4 units needs a 16 px stroke.
+  - Redraw the image whenever `draw_corner` changes.
+- **Soft shadows:** a blurred box as the image, on a panel bigger than the control and behind it.
+
+**Previewing borders:** [tf2-sourcescheme-preview](https://github.com/itsmmarc/tf2-sourcescheme-preview) is a VS Code extension with a border preview. It reads a HUD's `clientscheme.res` or `sourcescheme.res` and the files they `#base`.
+
+- Open it from the square icon in the editor title bar, from the **Preview · Armed · Selected** links above a border definition, or with **TF2: Open Border Preview**.
+- Set **Screen Height** to the user's resolution.
+- **Size** takes HUD units, and **Button borders** shows a button's default, armed and selected borders.
+- It draws `scalable_image` borders the way the game does, using the HUD's own images. Check them there before asking for an in-game test.
+- It still draws border lines 1 px thick, so check line borders in-game.
+- Its main preview draws mock server-browser, options and console dialogs from `sourcescheme.res`.
 
 ## hudlayout.res
 
@@ -157,5 +204,6 @@ Scheme
   - Only the `.vtf` has to be in an exempt folder. A `.vmt` anywhere under `materials/` works on casual servers as long as its `$basetexture` points into one (user-tested for both folders) *and* it was loaded before you joined: by a hudlayout panel or a main menu preload panel. A VMT outside the exempt folders that first loads on the server shows the missing texture (see `animations-and-scripts.md`, "Custom textures and sv_pure"). A `.vtf` anywhere else draws as the pink-and-black missing texture.
   - `vgui/logos/` is 11 characters shorter, which helps with path limits, but it's also where sprays go. Keep the HUD's files in their own subfolder (`vgui/logos/mh/`).
   - A HUD folder name in the texture path (`replay/thumbnails/<hud>/...`) keeps it from clashing with another mod.
+- `tileImage 1` repeats the image at the texture's own pixel size, so it doesn't scale with the resolution (a 16 px texture repeated every 16 px from 720p to 1440p). A texture made for 1440p repeats more often in units at lower resolutions. `scaleImage 1` stretches it to the panel instead.
 - `.vtf` textures should be power-of-two sized. **Use DXT5 for textures with alpha and DXT1 for textures without**, unless the user asks for another format or the result bands (below). Both store 4 × 4 blocks, so width and height must be multiples of 4. Each block keeps two colors at 5:6:5 bits and blends between them, so exact colors shift slightly (`31 32 27` can come out `32 32 24`), and a block that mixes more than a few colors (thin lines of different colors) loses some. DXT5 keeps a smooth alpha; DXT1's 1-bit alpha is only for cut-outs, so don't use it for soft edges.
 - **Check UI textures for banding before you compress them.** Photos and icons look the same in DXT, but dark, subtle gradients (a key's face, a hover tint) band and shift hue in 5:6:5 colors, and 1-pixel lines and anti-aliased rounded corners go blocky. Encode the texture, compare it with the original, and keep the ones that change visibly uncompressed: `BGR888` (format 3) without alpha, `BGRA8888` (format 12) with it, the `EIGHTBITALPHA` flag only when there's alpha. A texture that only changes in one direction (a vertical gradient) can be 4 texels the other way, which keeps an uncompressed one small.
