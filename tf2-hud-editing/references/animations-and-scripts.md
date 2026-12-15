@@ -124,8 +124,38 @@ Credit: cueki's hud-screenspace-shaders is the reference implementation.
 
 ## Custom textures and sv_pure
 
-On a `sv_pure` server (Valve's casual servers), only HUD textures (`.vtf`) inside `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` load. The `.vmt` can sit anywhere under `materials/`. Tested in-game:
+On a `sv_pure` server (Valve's casual servers), only HUD textures (`.vtf`) inside `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` load. The `.vmt` can sit anywhere under `materials/` *if it was loaded before you joined* (see the last point). Tested in-game:
 
 - A `.vtf` outside those folders draws correctly on the main menu, turns into the pink-and-black missing texture in-game *and* on the menu once you join a casual server, and comes back after you disconnect.
-- **Preloading doesn't help.** Joining the server swaps out textures that were already loaded, so drawing them on the main menu first changes nothing. Move the texture into an exempt folder instead.
+- **Preloading doesn't help a texture.** Joining the server swaps out textures that were already loaded, so drawing them on the main menu first changes nothing. Move the texture into an exempt folder instead. (Retested with a grid of one-cell materials: a non-exempt `.vtf` was blocked on the server whether its VMT was preloaded, in a hudlayout panel or loaded late, and whether that VMT sat in an exempt folder or not. All of them drew offline.)
+- **A `.vmt` outside the exempt folders has to be loaded before you join.** Tested with that same grid, each cell a VMT in `materials/pt/` with its texture in `vgui/logos/`:
+  - Loaded at startup, by a preload panel in `mainmenuoverride.res` *or* by a panel in `hudlayout.res`, it drew on the casual server, even when the game went straight from the main menu to the server without drawing the HUD. So the material loads when the panel is created, not when it's first drawn.
+  - First loaded on the server (a logged `#base` that gave the panel its image, then `hud_reloadscheme`), it showed the missing texture.
+  - Loaded offline (on a local map), then unused for a while, then used again on the server, it still drew. Once loaded, a material survives `hud_reloadscheme` on the server.
+  - A VMT that `#base`s another non-exempt VMT holding the texture and a proxy behaved the same as a plain one.
+  - The VMT in an exempt folder (`vgui/logos/`) worked in every case, loaded late included.
+
+  The same happened in real use: a proxy VMT in `materials/speedo/time/`, drawn only by a scoreboard `ImagePanel`, showed the missing texture on a casual server after `hud_reloadscheme` in a session that hadn't loaded it before joining. Adding it to the preload panel fixed it.
+
+  So: put VMTs in an exempt folder when you can. Otherwise, preload every VMT outside one that isn't in a hudlayout panel from startup: images on the scoreboard and menus, and *every* image a logged option can swap in, since picking an option on the server loads its material for the first time. The preload is a zero-size `EditablePanel` in `mainmenuoverride.res` (it's built at startup), with one off-screen `ImagePanel` per material:
+
+  ```
+  "MapTime"
+  {
+      "ControlName"   "EditablePanel"
+      "fieldName"     "MapTime"
+      "wide"          "0"
+      "tall"          "0"
+      "d_l"
+      {
+          "ControlName"   "ImagePanel"
+          "fieldName"     "d_l"
+          "xpos"          "9999"
+          "visible"       "1"
+          "image"         "../speedo/time/d_l"
+      }
+  }
+  ```
+
+  The game has to restart before a new preload entry is built. The results fit this explanation, which hasn't been checked in the engine code: a material already loaded before you join isn't read from disk again, while one loaded for the first time on the server is checked against the whitelist. If a VMT works offline but not on casual servers, check the preload first.
 - A stock texture the HUD overrides (`materials/hud/...`) can't move, so on pure servers it shows the missing texture, not the HUD's version. Point the stock VMT, or a new one, at a texture inside an exempt folder instead.
