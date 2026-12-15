@@ -32,7 +32,8 @@ Paths are appended to the folder of the file with the `#base` line, without norm
 
 - **Nested bases join their paths.** A logged file `#base`d from `resource/ui/x.res` loads as `resource/ui/../../../../cfg/myhud/x.txt`, and its own `#base` is appended to that.
 - **Joined paths over 512 characters, or about 260 on Windows, fail silently.** Keep folder and file names short, chains shallow, and files that `#base` each other close together. If an option works for some users and not others, suspect a long install path.
-- VMTs count differently (`vmt.md`).
+- **Linux resolves `..` against real folders**, so every folder the path passes through must exist from the HUD folder. Windows simplifies the path as text first, which hides a wrong count (`vmt.md`).
+- VMTs count the same way (`vmt.md`).
 - `../../custom/myhud/...` only resolves if the HUD folder has exactly that name, which also makes a folder-name check (`custom-controls.md`).
 
 ## Writing a file from the console
@@ -103,6 +104,6 @@ One file per independent setting, `tf/cfg/<hud>/<prefix><setting>.txt`, with ali
 
 ## Known problems
 
-- Some options fail on some systems, Linux especially. Path length is the main suspect. Ship commented-out `#base` lines and a short Linux guide so users can pick an option by hand (`vmt.md`).
+- An option that fails only on Linux usually has a wrong `../` count that Windows forgives (`vmt.md`). One that fails only for some users suggests a long install path.
 - Logged files change only what's loaded after they're written, so apply them with a reload (SKILL.md, "Reloading").
 - Deleting `tf/cfg/<hud>/` returns every option to its default, which makes it the reset for a broken config.
