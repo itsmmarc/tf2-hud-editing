@@ -107,7 +107,7 @@ Scheme
 - Colors are `"R G B A"`. Everything else refers to them by name. **Named colors are the way to set a color through a logged file, since a logged value can't contain spaces.**
 - Font entries: `name` (the family name inside the font file, not the file name), `tall`, `weight`, `antialias`, `additive`, `outline`, `dropshadow`, `blur`, `scanlines`, `italic`, `underline`, `symbol`, `custom`, `yres "min max"` (picks the entry for the screen height), `range`. `tall` scales with screen height when the font is used proportionally.
 - `CustomFontFiles` loads `.ttf`/`.otf` files. On Linux, users may need to install the fonts system-wide.
-- **Translucent colors blend in linear light, not in sRGB as browsers do.** A dark overlay at 40% alpha darkens much more in-game than in a web mockup, and a light one barely shows. To match a mockup, precompute the blended color and use it opaque, or tune the alpha in-game.
+- **Translucent colors blend in linear light, not in sRGB as browsers do.** A dark overlay darkens less in-game than in a web mockup, and a light one shows more: black at 25%, 50% and 75% alpha over white came out `224`, `187` and `136` (a browser gives `191`, `128`, `64`), and white at 50% over black `188` instead of `128` (measured in-game, 720p to 1440p). To match a mockup, precompute the blended color and use it opaque, or tune the alpha in-game.
 - **Icon fonts:** a label centers a glyph by its advance width, not by its ink. Icons whose ink is off-center in the font, or a font with broken vertical metrics, can't line up. A copy of the font made with fontTools fixes it: give each icon the same advance, center its ink horizontally and vertically, and set sane ascent and descent. Load it under a new family name.
 - Scheme files need a game restart.
 - `#base` works in schemes too, so fonts and colors can be chosen by a logged file. They still only apply after a restart.
@@ -121,18 +121,26 @@ There are two kinds of border:
 
 Line border widths:
 
-- **The lines aren't 1 px.** They scale with the screen height (height / 720, 1.5 at 1080p). Measured from 1080p screenshots, every line is 2 px, and each line starts about 1.5 px after the one before, so it overlaps the previous line by a pixel and is drawn over it: one line shows 2 px, two lines 3 px (the first line's top pixel, then the second line's 2 px). So:
-  - The thinnest line a border can draw is 2 px at 1080p, even as a second line under a `"Blank"` first one.
+- **Each line is one unit thick, truncated to whole pixels**, and each next line starts 1 px further in and is drawn over the one before. So `N` lines measure `trunc(height / 480) + N - 1` px:
+
+  | Screen height | 1 line | 2 lines | 3 lines |
+  | ------------- | ------ | ------- | ------- |
+  | 720, 768, 900 | 1 px   | 2 px    | 3 px    |
+  | 1080, 1200    | 2 px   | 3 px    | 4 px    |
+  | 1440          | 3 px   | 4 px    | 5 px    |
+
+  Measured in-game at each height (2026-12). So:
+  - The thinnest line a border can draw is one unit (2 px at 1080p, 3 px at 1440p), even as a second line under a `"Blank"` first one.
   - A 1 px line needs something to cover one of its pixels: a second border on another panel above it (a key's edge drawn above its highlight: edge `"1"` on top, highlight as line `"2"` of a border below, so the edge covers its first pixel), a parent panel that clips it, a texture or a font glyph. A single border with an edge and a highlight (`"1" Edge`, `"2" Highlight`) shows a 1 px edge and a 2 px highlight.
-  - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px.
-  - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses about 2 px at 1080p to a one-line edge on top.
+  - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px at 1080p and 4 px at 1440p.
+  - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses one unit (2 px at 1080p, 3 px at 1440p) to a one-line edge on top.
 
 For an edge with an exact thickness in units, use a filled panel instead: an `EditablePanel` with `"paintbackground" "1"`, `"bgcolor_override"`, and a size in units (`"tall" "1"`). Keep it out of the area of the content it borders, so it can't cover it.
 
 `scalable_image` borders scale. The image is cut into nine pieces:
 
 - `src_corner_*` is the corner size in the image's pixels.
-- `draw_corner_*` is the corner size on screen, in proportional units, so it scales with the resolution.
+- `draw_corner_*` is the corner size on screen, in proportional units, so it scales with the resolution, truncated to whole pixels (4 units drew 6, 7, 9, 10 and 12 px at 720p, 900p, 1080p, 1200p and 1440p).
 - The edges stretch the strips between the corners, and the center stretches the middle.
 - `color` tints the image. Use `"255 255 255 255"` to keep the image's own colors.
 
@@ -193,6 +201,6 @@ Uses:
   - Only the `.vtf` has to be in an exempt folder. A `.vmt` anywhere under `materials/` works on casual servers as long as its `$basetexture` points into one (user-tested for both folders) *and* it was loaded before you joined: by a hudlayout panel or a main menu preload panel. A VMT outside the exempt folders that first loads on the server shows the missing texture (see `animations-and-scripts.md`, "Custom textures and sv_pure"). A `.vtf` anywhere else draws as the pink-and-black missing texture.
   - `vgui/logos/` is 11 characters shorter, which helps with path limits, but it's also where sprays go. Keep the HUD's files in their own subfolder (`vgui/logos/mh/`).
   - A HUD folder name in the texture path (`replay/thumbnails/<hud>/...`) keeps it from clashing with another mod.
-- `tileImage 1` repeats the image at the texture's own pixel size, so it doesn't scale with the resolution. A texture made for 1440p repeats more often in units at lower resolutions. `scaleImage 1` stretches it to the panel instead.
+- `tileImage 1` repeats the image at the texture's own pixel size, so it doesn't scale with the resolution (a 16 px texture repeated every 16 px from 720p to 1440p). A texture made for 1440p repeats more often in units at lower resolutions. `scaleImage 1` stretches it to the panel instead.
 - `.vtf` textures should be power-of-two sized. **Use DXT5 for textures with alpha and DXT1 for textures without**, unless the user asks for another format or the result bands (below). Both store 4 × 4 blocks, so width and height must be multiples of 4. Each block keeps two colors at 5:6:5 bits and blends between them, so exact colors shift slightly (`31 32 27` can come out `32 32 24`), and a block that mixes more than a few colors (thin lines of different colors) loses some. DXT5 keeps a smooth alpha; DXT1's 1-bit alpha is only for cut-outs, so don't use it for soft edges.
 - **Check UI textures for banding before you compress them.** Photos and icons look the same in DXT, but dark, subtle gradients (a key's face, a hover tint) band and shift hue in 5:6:5 colors, and 1-pixel lines and anti-aliased rounded corners go blocky. Encode the texture, compare it with the original, and keep the ones that change visibly uncompressed: `BGR888` (format 3) without alpha, `BGRA8888` (format 12) with it, the `EIGHTBITALPHA` flag only when there's alpha. A texture that only changes in one direction (a vertical gradient) can be 4 texels the other way, which keeps an uncompressed one small.
