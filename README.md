@@ -5,11 +5,19 @@ A Claude skill for editing Team Fortress 2 HUDs, from `.res` basics to advanced 
 ## Install
 
 - **claude.ai:** zip the `tf2-hud-editing/` folder and upload it under Settings > Capabilities > Skills.
-- **Claude Code:** copy `tf2-hud-editing/` into `~/.claude/skills/` (or a project's `.claude/skills/`).
+- **Claude Code (recommended):** install it as a plugin, which keeps it up to date:
+  ```
+  /plugin marketplace add itsmmarc/tf2-hud-skill
+  /plugin install tf2-hud-editing@tf2-hud-skill
+  ```
+  Get new versions with `/plugin marketplace update tf2-hud-skill`, or turn on auto-update for the marketplace in `/plugin`.
+- **Claude Code (manual):** copy `tf2-hud-editing/` into `~/.claude/skills/` (or a project's `.claude/skills/`).
 
 ## Layout
 
 ```
+.claude-plugin/
+  marketplace.json               plugin marketplace manifest (points at tf2-hud-editing/)
 tf2-hud-editing/
   SKILL.md                       entry point: rules, reload table, which reference to read
   references/

@@ -1,0 +1,20 @@
+{
+  "name": "tf2-hud-skill",
+  "owner": {
+    "name": "itsmmarc"
+  },
+  "metadata": {
+    "description": "Claude skill for editing and building Team Fortress 2 HUDs."
+  },
+  "plugins": [
+    {
+      "name": "tf2-hud-editing",
+      "description": "Edit or build TF2 HUDs: .res layouts, schemes, hudanimations, VMT proxies, speedos, and in-game customization menus using #base log state.",
+      "source": "./",
+      "strict": false,
+      "skills": ["./tf2-hud-editing"],
+      "homepage": "https://github.com/itsmmarc/tf2-hud-skill",
+      "keywords": ["tf2", "hud", "vgui", "source-engine"]
+    }
+  ]
+}
