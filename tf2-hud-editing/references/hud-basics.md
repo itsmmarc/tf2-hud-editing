@@ -14,6 +14,7 @@ tf/custom/<hud>/
     ui/*.res                   one file per panel: hudplayerhealth.res, mainmenuoverride.res, ...
     ui/econ/*.res              store, loadout, item panels
     optionssub*.res            GameUI options tabs
+  servers/*.res                server browser layouts: copies of platform/servers/ (in platform_misc_dir.vpk)
   scripts/
     hudlayout.res              placement of every HUD element; also overrides other elements by name
     hudanimations_manifest.txt list of animation files (first definition of an event wins)
@@ -54,6 +55,8 @@ Files a HUD writes at runtime go in `tf/cfg/<hud>/`, not in the HUD folder. That
 - `//` starts a comment.
 - When a key is repeated in one block, the first value counts (conditional lines that fail are skipped).
 - `#base` merges another file in (see `base-log.md` for priority and paths).
+
+**Big generated files cost time on every reload.** `hud_reloadscheme` rereads and reapplies every `.res`, and a `#base` log menu reloads on every click. Write generated files compactly: tab indents, one tab between a key and its value, and no keys at their default (`visible` 1, `enabled` 1, `mouseinputenabled` 1, `zpos` 0, and `fieldName`, which isn't read; `properties.md`). Measured on a 9,000-panel menu: 11.9 MB to 3.9 MB, and a click from 1.15 s to 0.96 s (0.6 s of that was the rest of the HUD). Keep `xpos`/`ypos`: a missing one keeps the old position instead of resetting it.
 
 ## Sizes, positions and scaling
 
@@ -107,6 +110,7 @@ Scheme
 - **Translucent colors blend in linear light, not in sRGB as browsers do.** A dark overlay at 40% alpha darkens much more in-game than in a web mockup, and a light one barely shows. To match a mockup, precompute the blended color and use it opaque, or tune the alpha in-game.
 - **Icon fonts:** a label centers a glyph by its advance width, not by its ink. Icons whose ink is off-center in the font, or a font with broken vertical metrics, can't line up. A copy of the font made with fontTools fixes it: give each icon the same advance, center its ink horizontally and vertically, and set sane ascent and descent. Load it under a new family name.
 - Scheme files need a game restart.
+- `#base` works in schemes too, so fonts and colors can be chosen by a logged file. They still only apply after a restart.
 
 ### Borders
 
@@ -115,13 +119,15 @@ There are two kinds of border:
 - **Line borders:** `Left`/`Right`/`Top`/`Bottom` blocks of `"1" { "color" "Name" "offset" "0 0" }`, with `inset` and `backgroundtype`. Line `"1"` is at the panel's edge, line `"2"` is next to it, and so on. `offset` trims the line's two ends.
 - **Image borders:** `bordertype "scalable_image"`, with `image`, `src_corner_width/height`, `draw_corner_width/height` and `color`.
 
-Line borders don't scale with the resolution:
+Line border widths:
 
-- A 3-line border at 1440p measured about 3 px thick, not 3 units.
-- In 1440p screenshots, each 1-line edge measured about 3 px thick, starting at the panel's edge. It covered content next to it: a grid's bottom edge line hid half of a 2-unit strip in the bottom row of tiles.
-- Both measured from user screenshots (2026). The exact rule isn't known, so don't count on a line border's thickness.
+- **The lines aren't 1 px.** They scale with the screen height (height / 720, 1.5 at 1080p). Measured from 1080p screenshots, every line is 2 px, and each line starts about 1.5 px after the one before, so it overlaps the previous line by a pixel and is drawn over it: one line shows 2 px, two lines 3 px (the first line's top pixel, then the second line's 2 px). So:
+  - The thinnest line a border can draw is 2 px at 1080p, even as a second line under a `"Blank"` first one.
+  - A 1 px line needs something to cover one of its pixels: a second border on another panel above it (a key's edge drawn above its highlight: edge `"1"` on top, highlight as line `"2"` of a border below, so the edge covers its first pixel), a parent panel that clips it, a texture or a font glyph. A single border with an edge and a highlight (`"1" Edge`, `"2" Highlight`) shows a 1 px edge and a 2 px highlight.
+  - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px.
+  - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses about 2 px at 1080p to a one-line edge on top.
 
-For an edge with an exact thickness, use a filled panel instead: an `EditablePanel` with `"paintbackground" "1"`, `"bgcolor_override"`, and a size in units (`"tall" "1"`). Keep it out of the area of the content it borders, so it can't cover it.
+For an edge with an exact thickness in units, use a filled panel instead: an `EditablePanel` with `"paintbackground" "1"`, `"bgcolor_override"`, and a size in units (`"tall" "1"`). Keep it out of the area of the content it borders, so it can't cover it.
 
 `scalable_image` borders scale. The image is cut into nine pieces:
 
@@ -147,7 +153,6 @@ Uses:
 - It draws `scalable_image` borders the way the game does, using the HUD's own images. Check them there before asking for an in-game test.
 - It still draws border lines 1 px thick, so check line borders in-game.
 - Its main preview draws mock server-browser, options and console dialogs from `sourcescheme.res`.
-- `#base` works in schemes too, so fonts and colors can be chosen by a logged file. They still only apply after a restart.
 
 ## hudlayout.res
 
@@ -160,7 +165,7 @@ Uses:
 - `"labelText" "#Token_Name"` looks the token up in the localization files. A HUD overrides or adds tokens in `resource/chat_english.txt` (UTF-16LE with BOM, no `#` in the token names), shaped `"lang" { "Language" "English" "Tokens" { "mh_reset_text" "All your settings will be lost!" } }`.
 - Custom tokens are how a logged file sets text containing spaces: write `labelText #mh_reset_text` (no quotes needed).
 - **This includes stock text from other files**, such as `tf/resource/tf_english.txt` and `gameui_english.txt`. Some of these files are in `hl2/resource/` instead of `tf/resource/`. For example, `"GameUI_Haptics_TabTitle" "Falcon"` is in `hl2/resource/gameui_english.txt`.
-- `GameUI_*`, `PropertyDialog_*`, `Valve_*` and `TF_*` overrides work. TF2 ignores a HUD's `ServerBrowser_*` and `Console_*` (both user-tested; see [tf2-sourcescheme-preview](https://github.com/itsmmarc/tf2-sourcescheme-preview)). The cause isn't known, and it doesn't depend on the source file: `PropertyDialog_*` and `Console_Submit` are both in `vgui_english`. Test other groups in-game.
+- `GameUI_*`, `PropertyDialog_*`, `Valve_*` and `TF_*` overrides work. TF2 ignores a HUD's `ServerBrowser_*` and `Console_*` (both user-tested; see [tf2-sourcescheme-preview](https://github.com/itsmmarc/tf2-sourcescheme-preview)). The cause isn't known, and it doesn't depend on the source file: `PropertyDialog_*` and `Console_Submit` are both in `vgui_english`. Test other groups in-game. The server browser's *layouts* do load from a HUD, though: TF2 reads `servers/*.res` from the HUD root, so a HUD can move and resize its controls, just not change their strings. User-tested: `dialogserverbrowser.res` (the window), and the Internet tab showed the labels of `internetgamespage_filters.res`, and Favorites, History, Spectate, LAN and Friends showed those of `customgamespage_filters.res`. The popup dialogs (`dialoggameinfo*.res`, `dialogaddserver.res`, ...) are in the same folder but weren't checked. The console has no layout file (`CConsolePanel::PerformLayout` in `vgui_controls/consoledialog.cpp` places everything), so only `sourcescheme.res` changes it.
 - **Keep the stock strings from `hl2/resource/chat_english.txt`.** In the SDK, `hud_basechat.cpp` loads `resource/chat_%language%.txt` without the option to include other copies, so the HUD's file replaces it. Each language has its own file (`chat_german.txt`, ...).
 - Restart the game after changing this file. For a full example, see `examples.md`.
 - `%variable%` in a label is filled by the game's code (`%playername%`, `%ammo%`). Only names the element's code sets work.
@@ -185,8 +190,9 @@ Uses:
 - Put HUD textures (`.vtf`) under `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` so they still load on `sv_pure` servers (Valve's official casual servers use `sv_pure`):
   - `sv_pure 1` and `2` load `pure_server_full.txt`, which marks all of `materials\...` as `trusted_source`. Textures there must come from Valve's signed VPKs, so a HUD's own `.vtf` files are refused.
   - The engine adds two exceptions of its own that a server whitelist can't take away: `materials/vgui/replay/thumbnails/...` (replay screenshots) and `materials/vgui/logos/...` (sprays). Both patterns are in the engine binary, in the whitelist's `...` syntax (`bin/engine` strings). The public whitelist files don't list them.
-  - Only the `.vtf` has to be in an exempt folder. A `.vmt` anywhere under `materials/` works on casual servers as long as its `$basetexture` points into one (user-tested for both folders). A `.vtf` anywhere else draws as the pink-and-black missing texture.
+  - Only the `.vtf` has to be in an exempt folder. A `.vmt` anywhere under `materials/` works on casual servers as long as its `$basetexture` points into one (user-tested for both folders) *and* it was loaded before you joined: by a hudlayout panel or a main menu preload panel. A VMT outside the exempt folders that first loads on the server shows the missing texture (see `animations-and-scripts.md`, "Custom textures and sv_pure"). A `.vtf` anywhere else draws as the pink-and-black missing texture.
   - `vgui/logos/` is 11 characters shorter, which helps with path limits, but it's also where sprays go. Keep the HUD's files in their own subfolder (`vgui/logos/mh/`).
   - A HUD folder name in the texture path (`replay/thumbnails/<hud>/...`) keeps it from clashing with another mod.
 - `tileImage 1` repeats the image at the texture's own pixel size, so it doesn't scale with the resolution. A texture made for 1440p repeats more often in units at lower resolutions. `scaleImage 1` stretches it to the panel instead.
-- `.vtf` textures should be power-of-two sized. Compress with alpha (DXT5) or keep BGRA8888 for crisp UI.
+- `.vtf` textures should be power-of-two sized. **Use DXT5 for textures with alpha and DXT1 for textures without**, unless the user asks for another format or the result bands (below). Both store 4 × 4 blocks, so width and height must be multiples of 4. Each block keeps two colors at 5:6:5 bits and blends between them, so exact colors shift slightly (`31 32 27` can come out `32 32 24`), and a block that mixes more than a few colors (thin lines of different colors) loses some. DXT5 keeps a smooth alpha; DXT1's 1-bit alpha is only for cut-outs, so don't use it for soft edges.
+- **Check UI textures for banding before you compress them.** Photos and icons look the same in DXT, but dark, subtle gradients (a key's face, a hover tint) band and shift hue in 5:6:5 colors, and 1-pixel lines and anti-aliased rounded corners go blocky. Encode the texture, compare it with the original, and keep the ones that change visibly uncompressed: `BGR888` (format 3) without alpha, `BGRA8888` (format 12) with it, the `EIGHTBITALPHA` flag only when there's alpha. A texture that only changes in one direction (a vertical gradient) can be 4 texels the other way, which keeps an uncompressed one small.

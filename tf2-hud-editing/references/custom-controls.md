@@ -109,7 +109,22 @@ A control's click area can be any button:
 - Set `"mouseinputenabled" "0"` on labels and images above the button, so they don't swallow its clicks.
 - For a full reload where `hud_reloadscheme` isn't enough, use `engine mh_example; hud_reloadscheme; toggle mat_aaquality`. It recreates the main menu and other viewport panels (see SKILL.md, "Reloading").
 
-## Multi-page layout
+### One popover shared by several settings
+
+A big popover (a 20-colour picker is about 250 panels) can be shared by every setting that uses it. Opening it for a
+setting has to point its options at that setting and show that setting's value as picked:
+
+1. Each option's button runs a placeholder alias (`engine mh_pick_red; hud_reloadscheme`). The setting's open alias
+   redefines them first: `alias mh_sky_bind "alias mh_pick_red mh_sky_red; alias mh_pick_blue mh_sky_blue; ..."`
+   (an unquoted one-word value is allowed inside a quoted alias).
+2. The open alias logs the popover's position and visibility to the popup file, as usual.
+3. The picked marker can't be in each setting's own file, since every setting's file would write the same shared
+   panels and the first `#base` wins. Keep it in one shared file, written at open time from a **script** file: picking
+   a value also writes the name of an alias to `mh_sky_cur.txt` (`echo mh_picker_sel_red`), and the button that opens
+   the popover runs `engine mh_sky_bind; mh_open_sky; mh_picker_sel_blue; exec myhud/mh_sky_cur.txt; hud_reloadscheme`.
+   The default's alias runs first, so an empty file (never picked) shows the default; the exec'd line runs before
+   the reload (tested in-game). Clear `mh_sky_cur.txt` in the reset.
+
 
 One file holds the open page. Each page is an `EditablePanel` hidden by default. A nav button hides the home page and shows its own.
 
@@ -165,6 +180,38 @@ If the setting is a cvar, use the built-in control and skip the rest:
 In the SDK, the checkbox receives its own `ApplyChanges` command, which sets the cvar to 0 or 1. This works in the options window without pressing **Apply** (user-tested). It should also work on the main menu, but that hasn't been tested. The parent gets the command too, so a stock page may apply its own settings. The checkbox also follows the cvar if something else changes it.
 
 To make the whole row clickable on the main menu, remove `command`, add `"mouseinputenabled" "0"`, and put a Click button over the row with `"command" "engine toggle r_drawviewmodel"`. Use this if clicking also needs to run other commands or aliases.
+
+### A styled cvar toggle (always shows the real state)
+
+A logged toggle can drift from its cvar when something else changes the cvar (the console, a config, a server resetting cheat cvars). A `CvarToggleCheckButton` can't drift: in the SDK, its `Paint()` reads the cvar (`GetBool()`) every frame and updates `selected`. So stack several with `"mouseinputenabled" "0"` as displays, and put one click button on top (user-tested on the pause menu, locally and on a Valve server).
+
+`CheckButton` never paints a background or border (see `properties.md`), so **every layer is text**, colored per state with `defaultFgColor_override` (off) and `selectedFgColor_override` (on):
+
+- **Fill:** Marlett `g` is a filled square, 0.75 em wide. At font size 44 it's 33 square, enough to cover a 30-square tile. Make the font in the scheme (`"name" "Marlett"`, `"symbol" "1"`, `"range" "0x0000 0x007F"`).
+- **Edges:** more filled squares, shifted so only a strip shows: a full-tile square under the body for a top edge, and one pushed down so only its top 1-2 units show for a bottom edge or lamp.
+- **Shadow:** the same square in a scheme font with `"blur"` (12 worked at size 56), raised so only its soft bottom edge falls inside the tile. Blank off, black with some alpha on.
+- **Icon:** the icon glyph, dim off and colored on.
+
+```
+"Tile"   // clips its children, which hides each checkbox's box
+{
+    "ControlName" "EditablePanel"  "wide" "30" "tall" "30"
+    "Fill"  { "ControlName" "CvarToggleCheckButton" "cvar_name" "cl_hud_minmode" "mouseinputenabled" "0" "zpos" "1"
+              "xpos" "-36" "ypos" "0" "wide" "66" "tall" "30"           // the text starts 29 right, so the square starts near -7
+              "font" "mh_Fill" "labelText" "g"
+              "fgcolor" "65 66 55 255" "defaultFgColor_override" "65 66 55 255" "selectedFgColor_override" "28 29 24 255" }
+    "Click" { ...Click template, "zpos" "10", "command" "engine toggle cl_hud_minmode",
+              "font" "<the icon's font>" "labelText" "<the icon>" "textAlignment" "center",
+              "defaultFgColor_override" "0 0 0 0" "armedFgColor_override" "White"   // invisible until hovered
+              "paintborder" "1" "border_default" "NoBorder" "border_armed" "mh_HoverBorder" "border_selected" "mh_PressBorder" }
+}
+```
+
+- **Hiding the box:** checkboxes force west alignment and draw their box before the text, so shift each one left by where its text starts (29 units at 2560x1440 with the scheme's `Marlett` at tall 20) and let the tile clip the box. Part of that is an unscaled 6 px, so the text can be a unit or two off at other resolutions. For the icon, use a clipping panel the icon's width, centered, so the box is clipped and the icon lines up with the click button's centered glyph.
+- **Hover and press come from the click button.** With mouse input off, the checkboxes never become armed or held. Give the click button the same glyph, invisible until hovered (`armedFgColor_override`), a hover border, and `border_selected` (shown while held). The hover glyph covers the icon whatever its state, so a toggle that's on also shows the hover color.
+- **Cvars that reload the HUD** (`cl_hud_minmode`) close the pause menu. Wrap them: `"engine gameui_preventescape; toggle cl_hud_minmode; wait 10; gameui_allowescape"` (user-tested).
+- `toggle <cvar> 0 2` keeps a non-1 value (`r_drawclipbrushes`), and `GetBool()` still counts it as on.
+- A logged toggle can use the same layers, with its logged file setting the colors, so both kinds look the same.
 
 For a HUD option, draw the tick yourself and log it:
 
@@ -281,7 +328,40 @@ alias mh_font_mono    "mh_fontsel_clear; mh_fontsel_log; echo X; echo {; echo Ma
 
 - The open list goes through the popup file, so opening any other popover closes it, and so does a restart.
 - Add a full-page Catch button behind the list (lower `zpos` than the list, higher than the page) to close it on an outside click. The list's "current value" row can also close it.
+- The selected option can be its own button above the list, whose click only closes it, so clicking it doesn't re-run the setting.
 - Draw options as pinned chains (`pin_to_sibling` the previous option, `PIN_TOPLEFT` → `PIN_BOTTOMLEFT`) so adding one doesn't mean renumbering every `ypos`.
+
+## A scrolling list
+
+`CExScrollingEditablePanel` scrolls its children: the scroll range is the lowest child's bottom (hidden children count),
+measured when it lays out (`tf_controls.cpp`). Put **every row in one child box with no `ypos`**:
+
+```
+"List"
+{
+    "ControlName" "CExScrollingEditablePanel" "xpos" "0" "ypos" "36" "wide" "304" "tall" "396" "restrict_width" "0"
+    "ScrollBar" { "xpos" "rs1" "ypos" "0" "wide" "4" "tall" "f0" "zpos" "1000" "proportionaltoparent" "1" "nobuttons" "1"
+                  "Slider" { "PaintBackgroundType" "0" "fgcolor_override" "mh_Line" } }   // no ControlName: the panel makes its own
+    "Content"                                   // no ypos, on purpose
+    {
+        "ControlName" "EditablePanel" "xpos" "0" "wide" "304" "tall" "620"
+        "Row_1" { ... }
+        "Pop_Font" { ... }                      // popovers in here scroll with their row
+    }
+}
+```
+
+- **Why no `ypos`:** scrolling moves the children, and `hud_reloadscheme` (every click in a `#base` log menu) puts each
+  child back at its `.res` position while the scroll bar keeps its value. The content jumps to the top with the bar
+  still scrolled, and scrolling afterwards goes past the top or stops short (tested in-game). A block with no `ypos`
+  keeps its panel where it is (`Panel::ApplySettings`), so one `Content` box without it stays scrolled.
+- `restrict_width` `0`, or every child is made narrower by the scroll bar's width even when the bar is hidden.
+- **Keep `Content`'s height fixed.** Logging a taller one while a popover was open and back afterwards left the old,
+  bigger scroll range (tested in-game). Make it at least the list's height (a short list then doesn't scroll and has
+  room for popovers below its rows), and open a popover upwards when it would pass the end.
+- A list whose content changes with a logged file (accordion sections) works best as one scroll panel per state, each
+  with fixed content, shown by the view file. Each keeps its own scroll position; there's no key to set one.
+- TF2 has no way to scroll a list from a command, so a popover can't be outside the list: it wouldn't follow its row.
 
 ## Sliders and text
 
