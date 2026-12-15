@@ -29,7 +29,7 @@ tf/custom/<hud>/
   sound/, particles/           optional overrides
 ```
 
-The game merges every `tf/custom/*` folder over `tf/`. When two custom folders provide the same file, the one first in alphabetical order wins.
+The game merges every `tf/custom/*` folder over `tf/`. When two custom folders provide the same file, the one first in alphabetical order wins (tested in-game).
 
 Files a HUD writes at runtime go in `tf/cfg/<hud>/`, not in the HUD folder. That's the only place `sixense_write_bindings` can empty a file (see `base-log.md`).
 
@@ -53,7 +53,7 @@ Files a HUD writes at runtime go in `tf/cfg/<hud>/`, not in the HUD folder. That
 - Quotes are optional around a token with no spaces or special characters. `{` and `}` end a token, so `a{b{c 1}}` parses.
 - Keys are case-insensitive.
 - `//` starts a comment.
-- When a key is repeated in one block, the first value counts (conditional lines that fail are skipped).
+- When a key is repeated in one block, the first value counts (conditional lines that fail are skipped). Tested in-game. So a key added at the end of a block that already sets it does nothing.
 - `#base` merges another file in (see `base-log.md` for priority and paths).
 
 **Big generated files cost time on every reload.** `hud_reloadscheme` rereads and reapplies every `.res`, and a `#base` log menu reloads on every click. Write generated files compactly: tab indents, one tab between a key and its value, and no keys at their default (`visible` 1, `enabled` 1, `mouseinputenabled` 1, `zpos` 0, and `fieldName`, which isn't read; `properties.md`). Measured on a 9,000-panel menu: 11.9 MB to 3.9 MB, and a click from 1.15 s to 0.96 s (0.6 s of that was the rest of the HUD). Keep `xpos`/`ypos`: a missing one keeps the old position instead of resetting it.

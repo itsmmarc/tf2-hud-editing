@@ -35,7 +35,7 @@ TF2 has an unused options page for haptic devices. A HUD can turn it into its ow
 5. **Don't rely on console commands.** The right `actionsignallevel` isn't known, and one that's too high crashes the game. `url https://...` is safe in the SDK because `Button` handles it itself. `CvarToggleCheckButton` (with `"command" "ApplyChanges"`) and `CCvarSlider` change cvars without console commands.
 6. **Load saved state with `#base`.** This works after a restart (user-tested). Make `optionssubhaptics.res` a wrapper with only `#base "../../../cfg/<hud>/<file>.txt"`, then the `_base.res`. Write the file from a main menu button, because this page can't safely run aliases.
 7. **Rename the tab.** Set `GameUI_Haptics_TabTitle` (stock: "Falcon") in `resource/chat_english.txt` (`hud-basics.md`, "Strings").
-8. **Restart the game to see changes.** `GameUI.dll` has its own `.res` cache, which `hud_reloadscheme` doesn't clear. Updating the page without a restart hasn't been tested.
+8. **Restart the game to see changes.** `GameUI.dll` has its own `.res` cache, which `hud_reloadscheme` doesn't clear. Reopening the window, `hud_reloadscheme` and `hud_reloadscheme; toggle mat_aaquality` all left the page unchanged (tested in-game).
 
 ## A #base or logged option doesn't apply
 
@@ -45,9 +45,9 @@ Check in this order:
 2. **Is the path right?** Count `../` from the folder of the file with the `#base` line up to `tf/`. In a logged file, count from `tf/cfg/<hud>/` (`../../custom/<hud>/...`). VMT depth differs (`vmt.md`). Check the HUD folder name matches the one in the path.
 3. **Is it too long?** Long install paths and deep chains can exceed the path limit. Shorten names or flatten the chain.
 4. **Is it outranked?** The file's own keys and earlier `#base` lines beat it. A logged file must come before the defaults it overrides.
-5. **Do names match exactly?** Every block name in the logged file must match the target's case exactly (`SafeMode` ≠ `safemode`), and the nesting must match the real hierarchy.
+5. **Do names match exactly?** Every block name in the logged file must match the target's name (case doesn't matter), and the nesting must match the real hierarchy.
 6. **Was it reloaded?** `hud_reloadscheme`; menus may need `toggle mat_aaquality`; VMTs `mat_reloadmaterial`; schemes and options pages a restart.
-7. `developer 1` shows `KeyValues::ParseIncludedKeys: Couldn't load included keyvalue file <path>` for a base that wasn't found, with the joined path.
+7. `developer 1` shows `KeyValues::ParseIncludedKeys: Couldn't load included keyvalue file <path>` for a base that wasn't found, with the joined path. It's printed when the file is read, so for `mainmenuoverride.res` use a full reload (tested). Over RCON, developer messages don't come back: log them with `con_logfile` instead.
 
 ## A button does nothing
 
