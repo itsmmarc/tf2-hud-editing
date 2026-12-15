@@ -1,16 +1,15 @@
 # Example HUD
 
-[tf2-hud-element-reference](https://github.com/itsmmarc/tf2-hud-element-reference) is a full HUD built with this skill's techniques. Its main menu shows TF2 and plain vgui controls, and it adds an options window tab. You can also install it in `tf/custom/` to try the controls in-game. Its README explains its files, which controls it leaves out, and why.
+[tf2-hud-element-reference](https://github.com/itsmmarc/tf2-hud-element-reference) is a full HUD built with this skill's techniques: a main menu of TF2 and plain vgui controls, and an options window tab. The user can install it in `tf/custom/` to try the controls.
 
-Use it when a template isn't enough, or to see how the parts fit together:
+Use it when a template isn't enough. The templates in this skill don't need it, so carry on without it if it can't be reached.
 
-- **This skill's rules and templates come first.** You don't need the HUD to use them. If you can't reach it, carry on without it.
-- **Only open the file you need.** `menu.res` is about 79 KB, so search it for the panel name instead of reading the whole file.
-- **Don't copy it as is.** Change its `aut` prefix and `cfg/aut/` paths to the HUD's own. Recount `../` in `#base` paths, and set each `actionsignallevel` to that button's exact number of parents up to `MainMenuOverride`. A value that's too high crashes the game.
-- **Not everything has been tested in-game.** Where this skill says something is untested, finding it in the HUD doesn't prove that it works.
-- `scripts/hudlayout_base.res` is an unchanged copy of Valve's file. Get stock files from the user's game instead, because game updates can change them.
+- **Open only the file you need.** `menu.res` is about 79 KB: search it for the panel name.
+- **Don't copy it as is.** Change its `aut` prefix and `cfg/aut/` paths, recount `../` in `#base` paths, and recount each `actionsignallevel`.
+- Something this skill marks _untested_ isn't proven by appearing in the HUD.
+- Get stock files such as `hudlayout_base.res` from the user's game, not from this HUD: updates change them.
 
-These links use commit `aab81d8`, so later changes to the HUD won't affect them. When you update the commit, check the line numbers too. To read a file as plain text, use `https://raw.githubusercontent.com/itsmmarc/tf2-hud-element-reference/aab81d8e57a49a32c4d35d32498cc6f100b596ec/<path>`.
+Links are pinned to commit `aab81d8` (update the line numbers if you change it). Plain text: `https://raw.githubusercontent.com/itsmmarc/tf2-hud-element-reference/aab81d8e57a49a32c4d35d32498cc6f100b596ec/<path>`.
 
 | Example | Where to look |
 | --- | --- |

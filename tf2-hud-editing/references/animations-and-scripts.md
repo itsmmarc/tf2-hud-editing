@@ -13,9 +13,7 @@
 }
 ```
 
-**The first definition of an event wins.** Put overrides and logged files _before_ the stock `hudanimations_tf.txt`. A logged file that redefines an event (or points to a variant) changes it. Empty means the next file's version.
-
-Syntax (`AnimationController.cpp`):
+**The first definition of an event wins.** Put overrides and logged files _before_ the stock `hudanimations_tf.txt`. An empty logged file falls through to the next file's version.
 
 ```
 event HudHealthBonusPulse
@@ -26,32 +24,29 @@ event HudHealthBonusPulse
 }
 ```
 
-| Command                  | Arguments                                                        |
-| ------------------------ | ---------------------------------------------------------------- |
-| `Animate`                | panel, variable, value, interpolator, start delay, duration      |
-| `RunEvent` / `StopEvent` | event, delay                                                     |
-| `RunEventChild`          | panel, event, delay (runs the event scoped to that child)        |
-| `SetVisible`             | panel, 0/1, delay                                                |
-| `SetInputEnabled`        | panel, 0/1, delay                                                |
-| `StopAnimation`          | panel, variable, delay                                           |
-| `StopPanelAnimations`    | panel, delay                                                     |
-| `SetFont`                | panel, variable, font, delay                                     |
-| `SetTexture`             | panel, variable, texture, delay                                  |
-| `SetString`              | panel, variable, string, delay                                   |
-| `PlaySound`              | delay, sound                                                     |
-| `FireCommand`            | delay, command: sent to the panel's `OnCommand`, not the console |
+| Command | Arguments |
+| --- | --- |
+| `Animate` | panel, variable, value, interpolator, start delay, duration |
+| `RunEvent` / `StopEvent` | event, delay |
+| `RunEventChild` | panel, event, delay (the event scoped to that child) |
+| `SetVisible`, `SetInputEnabled` | panel, 0/1, delay |
+| `StopAnimation` | panel, variable, delay |
+| `StopPanelAnimations` | panel, delay |
+| `SetFont`, `SetTexture`, `SetString` | panel, variable, value, delay |
+| `PlaySound` | delay, sound |
+| `FireCommand` | delay, command: sent to the panel's `OnCommand`, not the console |
 
 - Interpolators: `Linear`, `Accel`, `Deaccel`, `Spline`, `Pulse <frequency>`, `Flicker <randomness>`, `Gain <bias>`, `Bias <bias>`, `Bounce`.
-- Variables: `xpos`, `ypos`, `wide`, `tall`, `Position "x y"`, `Size "w h"`, `FgColor`, `BgColor`, `Alpha`, plus any animation variable a panel declares (search the SDK for `CPanelAnimationVar` in its class).
-- Colors are scheme names or `"R G B A"`. Positions are proportional values.
-- Find the events the game fires by searching the stock `hudanimations_tf.txt` and the SDK for `StartAnimationSequence`.
-- `testhudanim <event>` runs an event from the console. Any alias can trigger an animation that way, **but only with `sv_cheats 1`**: the command is `FCVAR_CHEAT` (`game/client/hud.cpp`). On the main menu (no server) a button can set `sv_cheats 1` first. In-game it works only on servers with cheats on.
+- Variables: `xpos`, `ypos`, `wide`, `tall`, `Position "x y"`, `Size "w h"`, `FgColor`, `BgColor`, `Alpha`, plus any `CPanelAnimationVar` the panel's class declares.
+- Colors are scheme names or `"R G B A"`. Positions are in units.
+- Find the events the game fires in the stock `hudanimations_tf.txt` and in the SDK (`StartAnimationSequence`).
+- `testhudanim <event>` runs an event from the console or an alias, **but only with `sv_cheats 1`**. On the main menu a button can set `sv_cheats 1` first; in-game it only works on servers with cheats on.
 
 ## Input display and other key-driven HUD
 
-**These need `sv_cheats 1`**, because they run animations with `testhudanim` (a cheat command). They work on servers with cheats enabled (jump servers usually are) and in local or offline games, not on normal servers. Say so in the feature's description.
+**These need `sv_cheats 1`** (they use `testhudanim`): they work on cheat-enabled servers (jump servers usually) and local games, not normal servers. Say so in the feature's description.
 
-Wrap the game's movement commands in HUD aliases that also fire animations:
+Wrap the game's commands in HUD aliases that also fire animations:
 
 ```
 alias +mh_jump "+jump; testhudanim MH_KeyPress_Jump"
@@ -63,11 +58,11 @@ event MH_KeyPress_Jump   { Animate KeyJump BgColor "mh_KeyDown" Linear 0 0 }
 event MH_KeyRelease_Jump { Animate KeyJump BgColor "mh_KeyUp"   Linear 0 0 }
 ```
 
-The user must bind keys to `+mh_jump` instead of `+jump`. List the aliases in `kb_act.lst` so they can rebind from the options menu, and say so in the install notes. For features that change what a key does (a mirrored mode, alternate configs), add a second alias layer: `+mh_moveleft` → `+mh_l_moveleft`, and redefine the middle layer when the mode changes.
+Users must bind keys to `+mh_jump` instead of `+jump`: list the aliases in `kb_act.lst` and say so in the install notes. For features that change what a key does (a mirrored mode), add a middle alias layer (`+mh_moveleft` → `+mh_l_moveleft`) and redefine it when the mode changes.
 
 ## kb_act.lst
 
-`scripts/kb_act.lst` fills Options > Keyboard. It's a flat list of `"command" "label"` pairs:
+`scripts/kb_act.lst` fills Options > Keyboard with `"command" "label"` pairs:
 
 ```
 "blank"      "=========================="
@@ -77,21 +72,19 @@ The user must bind keys to `+mh_jump` instead of `+jump`. List the aliases in `k
 "mh_toggle_tp" "Thirdperson (toggle)"
 ```
 
-- `"blank"` lines are headers.
-- Labels can be tokens (`#Valve_Jump`) or plain text.
-- Copy the stock file and add to it. Omitting a stock line removes it from the menu.
+`"blank"` lines are headers. Labels can be tokens or plain text. Copy the stock file and add to it: a missing stock line disappears from the menu.
 
 ## Startup scripts
 
-- `cfg/valve.rc` runs at launch. A HUD's copy replaces the stock one, so keep the stock lines (`exec joystick.cfg`, `exec autoexec.cfg`, `stuffcmds`, `startupmenu`) and add `exec mh_setup.cfg`. Another mod's `valve.rc` can win instead. Tell users to add `exec mh_setup` to their `autoexec.cfg` if HUD options stop working.
-- `mh_setup.cfg` order: `con_timestamp 0` → aliases → each option's cfg → first-run check (`custom-controls.md`) → `exec` saved state scripts → clear transient logged files → `hud_reloadscheme`.
-- Put aliases a menu calls in files exec'd at startup, never only inside a button's command, so they exist after every restart.
-- Prefix every alias. Config files the user is expected to edit can be named `#mh_*.cfg` so they sort first and stand out.
-- `host_writeconfig <file> full` saves every cvar. Use it with `exec` to protect user settings around commands that change cvars.
+- `cfg/valve.rc` runs at launch. The HUD's copy replaces the stock one, so keep its lines (`exec joystick.cfg`, `exec autoexec.cfg`, `stuffcmds`, `startupmenu`) and add `exec mh_setup.cfg`. Another mod's `valve.rc` can win instead: tell users to add `exec mh_setup` to their `autoexec.cfg` if options stop working.
+- `mh_setup.cfg` order: `con_timestamp 0` → aliases → each option's cfg → first-run check → `exec` saved state scripts → clear transient logged files → `hud_reloadscheme` (`custom-controls.md`, "Saved state at startup").
+- Define aliases a menu calls in files exec'd at startup, never only inside a button's command.
+- Config files the user is expected to edit can be named `#mh_*.cfg` so they sort first.
+- `host_writeconfig <file> full` saves every cvar. Pair it with `exec` to protect user settings around commands that change cvars.
 
 ## Screenspace shaders
 
-A HUD can post-process the whole screen with a custom pixel shader:
+A HUD can post-process the whole screen with a custom pixel shader (reference: cueki's hud-screenspace-shaders):
 
 1. Put compiled shaders in `shaders/fxc/<name>_ps20b.vcs`.
 2. Add a material:
@@ -108,54 +101,14 @@ screenspace_general
 }
 ```
 
-3. Draw it full screen with an `ImagePanel` (`"image" "replay/thumbnails/sh/night"`, `scaleimage 1`, `wide f0`, `tall 480`, very low `zpos`, `mouseinputenabled 0`). For gameplay use a HUD element in hudlayout. For menus, use a panel in `MainMenuOverride`.
-4. The full-frame texture needs `mat_viewportscale 0.9999999` (and `mat_viewportupscale 1`) to be filled. Set it when the shader is on and back to `1` when it's off.
-5. Make the shader an option with a logged file `#base`d into the panel's file: a pointer to a variant `.res` with a different `image`, or inline `visible 0`.
+3. Draw it full screen with an `ImagePanel` (`"image" "replay/thumbnails/sh/night"`, `scaleimage 1`, `wide f0`, `tall 480`, very low `zpos`, `mouseinputenabled 0`): a HUD element in hudlayout for gameplay, a panel in `MainMenuOverride` for menus.
+4. Set `mat_viewportscale 0.9999999` and `mat_viewportupscale 1` while the shader is on (the full-frame texture needs them), and `mat_viewportscale 1` when it's off.
+5. Make it an option with a logged file `#base`d into the panel's file: a pointer to a variant with another `image`, or inline `visible 0`.
 
-Credit: cueki's hud-screenspace-shaders is the reference implementation.
+## Mirror world (combining mechanisms)
 
-## Mirror world (a worked example of combining mechanisms)
-
-- **Picture:** a `flipy` screenspace shader on a full-screen panel. A second copy goes in `MainMenuOverride` (enabled through a logged inline `visible 1`) so menus flip too.
+- **Picture:** a `flipy` screenspace shader on a full-screen panel, plus a copy in `MainMenuOverride` (enabled by a logged inline `visible 1`) so menus flip too.
 - **Mouse:** `m_yaw -0.022`. Restore `m_yaw 0.022` in the setup script in case the game closed while mirrored.
 - **Keys:** swap the middle alias layer (`+mh_moveleft` → `+mh_l_moveright`).
-- **State:** a logged file containing the name of an alias that re-enters the mode, `exec`d at startup (one word only; see `base-log.md`).
-- Known gaps: audio and damage numbers aren't mirrored.
-
-## Custom textures and sv_pure
-
-On a `sv_pure` server (Valve's casual servers), only HUD textures (`.vtf`) inside `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` load. The `.vmt` can sit anywhere under `materials/` *if it was loaded before you joined* (see the last point). Tested in-game:
-
-- A `.vtf` outside those folders draws correctly on the main menu, turns into the pink-and-black missing texture in-game *and* on the menu once you join a casual server, and comes back after you disconnect.
-- **Preloading doesn't help a texture.** Joining the server swaps out textures that were already loaded, so drawing them on the main menu first changes nothing. Move the texture into an exempt folder instead. (Retested with a grid of one-cell materials: a non-exempt `.vtf` was blocked on the server whether its VMT was preloaded, in a hudlayout panel or loaded late, and whether that VMT sat in an exempt folder or not. All of them drew offline.)
-- **A `.vmt` outside the exempt folders has to be loaded before you join.** Tested with that same grid, each cell a VMT in `materials/pt/` with its texture in `vgui/logos/`:
-  - Loaded at startup, by a preload panel in `mainmenuoverride.res` *or* by a panel in `hudlayout.res`, it drew on the casual server, even when the game went straight from the main menu to the server without drawing the HUD. So the material loads when the panel is created, not when it's first drawn.
-  - First loaded on the server (a logged `#base` that gave the panel its image, then `hud_reloadscheme`), it showed the missing texture.
-  - Loaded offline (on a local map), then unused for a while, then used again on the server, it still drew. Once loaded, a material survives `hud_reloadscheme` on the server.
-  - A VMT that `#base`s another non-exempt VMT holding the texture and a proxy behaved the same as a plain one.
-  - The VMT in an exempt folder (`vgui/logos/`) worked in every case, loaded late included.
-
-  The same happened in real use: a proxy VMT in `materials/speedo/time/`, drawn only by a scoreboard `ImagePanel`, showed the missing texture on a casual server after `hud_reloadscheme` in a session that hadn't loaded it before joining. Adding it to the preload panel fixed it.
-
-  So: put VMTs in an exempt folder when you can. Otherwise, preload every VMT outside one that isn't in a hudlayout panel from startup: images on the scoreboard and menus, and *every* image a logged option can swap in, since picking an option on the server loads its material for the first time. The preload is a zero-size `EditablePanel` in `mainmenuoverride.res` (it's built at startup), with one off-screen `ImagePanel` per material:
-
-  ```
-  "MapTime"
-  {
-      "ControlName"   "EditablePanel"
-      "fieldName"     "MapTime"
-      "wide"          "0"
-      "tall"          "0"
-      "d_l"
-      {
-          "ControlName"   "ImagePanel"
-          "fieldName"     "d_l"
-          "xpos"          "9999"
-          "visible"       "1"
-          "image"         "../speedo/time/d_l"
-      }
-  }
-  ```
-
-  The game has to restart before a new preload entry is built. The results fit this explanation, which hasn't been checked in the engine code: a material already loaded before you join isn't read from disk again, while one loaded for the first time on the server is checked against the whitelist. If a VMT works offline but not on casual servers, check the preload first.
-- A stock texture the HUD overrides (`materials/hud/...`) can't move, so on pure servers it shows the missing texture, not the HUD's version. Point the stock VMT, or a new one, at a texture inside an exempt folder instead.
+- **State:** a logged file holding the name of an alias that re-enters the mode, `exec`d at startup.
+- Audio and damage numbers aren't mirrored.
