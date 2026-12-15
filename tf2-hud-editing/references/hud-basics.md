@@ -131,7 +131,7 @@ Line border widths:
 
   Measured in-game at each height (2026-12). So:
   - The thinnest line a border can draw is one unit (2 px at 1080p, 3 px at 1440p), even as a second line under a `"Blank"` first one.
-  - A 1 px line needs something to cover one of its pixels: a second border on another panel above it (a key's edge drawn above its highlight: edge `"1"` on top, highlight as line `"2"` of a border below, so the edge covers its first pixel), a parent panel that clips it, a texture or a font glyph. A single border with an edge and a highlight (`"1" Edge`, `"2" Highlight`) shows a 1 px edge and a 2 px highlight.
+  - A 1 px line needs something to cover one of its pixels: a second border on another panel above it (a key's edge drawn above its highlight: edge `"1"` on top, highlight as line `"2"` of a border below, so the edge covers its first pixel), a parent panel that clips it, a texture or a font glyph. A single border with an edge and a highlight (`"1" Edge`, `"2" Highlight`) shows a 1 px edge and a one-unit highlight.
   - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px at 1080p and 4 px at 1440p.
   - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses one unit (2 px at 1080p, 3 px at 1440p) to a one-line edge on top.
 
