@@ -34,6 +34,7 @@ tf2-hud-editing/
     live-preview.md              optional: reload, screenshot and crop the running game over RCON
   scripts/
     hud_preview.py               the live-preview helper (Python 3.8+, Pillow)
+    check_fonts.py               finds fonts that would fail on Linux (Python 3.8+, fontTools)
 ```
 
 Sources: Source SDK 2013 (`ValveSoftware/source-sdk-2013`), jumphud, [tf2-hud-element-reference](https://github.com/itsmmarc/tf2-hud-element-reference), and in-game testing.

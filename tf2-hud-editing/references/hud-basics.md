@@ -96,10 +96,21 @@ Scheme
 
 - Colors are `"R G B A"` and everything else refers to them by name. **A named color is the only way to set a color from a logged file**, since logged values can't contain spaces.
 - Font keys: `name` (the family name inside the font file, not the file name), `tall`, `weight`, `antialias`, `additive`, `outline`, `dropshadow`, `blur`, `scanlines`, `italic`, `underline`, `symbol`, `custom`, `yres "min max"` (picks the entry for the screen height), `range`.
-- `CustomFontFiles` loads `.ttf`/`.otf` files. Linux users may need to install the fonts system-wide.
+- `CustomFontFiles` loads `.ttf`/`.otf` files. On Linux they load only if the HUD follows "Fonts on Linux" below.
 - **Flat colors draw darker than their values; textures draw exactly.** Fills, border lines and text are treated as gamma 2.2 and shown with the sRGB curve, so dark colors lose up to 6 levels (`31 32 27` shows as `25 26 20`). Mid and bright colors move about 1. To show color `c` (0–255), set `255 × decode(c / 255)^(1 / 2.2)`, where `decode(v) = ((v + 0.055) / 1.055)^2.4`, or `v / 12.92` below 0.04045. So `31 32 27` needs `36 37 33`. Use this when matching a mockup or a texture.
 - **Translucent colors blend in linear light.** A light tint over a dark background shows more than in a browser, and a dark shadow over a light one less (black at 50% over white gives `187`, not `128`). Prefer opaque colors worked out over the known background.
 - **Icon fonts:** a label centres a glyph by its advance width, not its ink. If icons don't line up, make a copy of the font with fontTools: give each icon the same advance, centre its ink both ways, set sane ascent and descent, and load it under a new family name.
+
+### Fonts on Linux
+
+Checked in TF2 on Linux, by tracing which font files the game hands to fontconfig and by drawing a label per font name. None of these failures logs an error: the text just draws in another font. **After any font change, run `python scripts/check_fonts.py <hud root>`** (needs `pip install fonttools`). It finds all of them from any OS, so the HUD doesn't need testing on Linux.
+
+- **Font file paths must be all lowercase.** The game looks a `CustomFontFiles` path up in lowercase first. A file with capitals in its name is still found and read, but never reaches fontconfig. Keep folder names lowercase too. Lowercase names work on Windows as well.
+- **`name` must be a family name: name ID 16 or 1** (`fc-scan --format '%{family}\n' x.ttf`, or fontTools). The full name (ID 4, such as `Chivo Mono Regular`) doesn't match on Linux. To keep a full name for Windows, give each system its own key: `"name" "Chivo Mono Regular" [$WINDOWS]`, then `"name" "Chivo Mono" [$LINUX]`. The `[$LINUX]` key works in `Fonts` blocks. In `CustomFontFiles` entries it does no harm, but whether that entry's `name` matters on Linux is _untested_.
+- **When several files share a family, `weight` picks the file.** IBM Plex Sans Condensed's Regular, Medium and Bold files all have the family `IBM Plex Sans Condensed`: weight 0–400 gave Regular, 500 Medium and 700 Bold. So a block that picks the Bold file on Windows by a full name (`IBM Plex Sans Condensed Bold`) draws Regular on Linux, unless it also sets `"weight" "700" [$LINUX]` above its own `weight`. The first key that applies wins, and Windows skips the `[$LINUX]` one. A file's own unique ID 1 family (`IBM Plex Sans Condensed Medium`, `Roboto Black`) picks that file at any weight.
+- **Register every font file the HUD uses, even fonts Windows has** (Marlett, for example). Linux only has the game's own fonts, the substitutes in `platform/resource/linux_fonts/` (DejaVu Sans, Liberation Sans and Mono, Fira Sans) and whatever the user installed.
+- **A missing font falls back to a loaded font of the nearest weight**, which can look plausible: a missing Medium face drew as another HUD font's Medium. To spot a fallback on Linux, compare against a label whose font `name` doesn't exist.
+- A font that works on a Linux dev machine may be coming from `~/.local/share/fonts`, not from the HUD. Test with a font that isn't installed, or run the checker.
 
 ### Borders
 

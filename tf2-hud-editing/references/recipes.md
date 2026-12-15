@@ -77,10 +77,11 @@ Check in this order:
 
 ## Add a font
 
-1. Add the file under `resource/fonts/` (or the HUD's font folder) and list it in `CustomFontFiles`.
-2. Add a `Fonts` entry with the font's _family name_ (check inside the file), `yres "1 10000"` and a `tall`.
-3. Restart the game.
-4. For a font option, `#base` a logged file into `clientscheme.res` pointing at a font-definition variant, and tell the user it applies after a restart.
+1. Add the file under `resource/fonts/` (or the HUD's font folder) **with an all-lowercase file name**, and list it in `CustomFontFiles`.
+2. Add a `Fonts` entry with the font's _family name_ (name ID 16 or 1, checked inside the file), `yres "1 10000"` and a `tall`. If Windows needs the full name, add a `[$LINUX]` family name after it. If the family covers several of the HUD's files, set a `weight` that picks the right one, with a `[$LINUX]` weight if needed (`hud-basics.md`, "Fonts on Linux").
+3. Run `python scripts/check_fonts.py <hud root>`. Fix every `ERROR`, and read the weights it lists for families with several files.
+4. Restart the game.
+5. For a font option, `#base` a logged file into `clientscheme.res` pointing at a font-definition variant, and tell the user it applies after a restart.
 
 ## Add a color option
 
