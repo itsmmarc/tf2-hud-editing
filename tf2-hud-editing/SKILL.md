@@ -54,7 +54,7 @@ Load only the reference you need. `properties.md` is a lookup table, so search i
 | Most `.res`, `hudlayout.res`, animations, `#base`d state files                    | `hud_reloadscheme`                                                                                           |
 | Menus that don't fully refresh (main menu, dialogs)                               | `hud_reloadscheme; toggle mat_aaquality` (a full reload, as if the resolution changed)                       |
 | A button on the in-game pause menu that changes the menu itself                   | `gameui_preventescape; hud_reloadscheme; wait 10; gameui_allowescape`, so the pause menu stays open (see below) |
-| A VMT                                                                             | `mat_reloadmaterial <path under materials/, no extension>` (needs `sv_cheats 1`; see `vmt.md`). `hud_reloadscheme` restarts proxies, so changed variable starting values apply. |
+| A VMT                                                                             | `mat_reloadmaterial <path under materials/, no extension>` (needs `sv_cheats 1`; see `vmt.md`). `hud_reloadscheme` and `toggle mat_aaquality` don't reread a VMT (tested in-game). |
 | A changed `.vtf` that's already loaded                                            | Restart the game, or `mat_reloadmaterial` on its VMT (needs `sv_cheats 1`). `hud_reloadscheme` keeps the loaded texture (tested in-game). |
 | A plain `CExButton`'s `border_default`                                            | `hud_reloadscheme; toggle mat_aaquality`. `hud_reloadscheme` alone doesn't reapply it, though an image button's `image_default` does update (tested in-game). |
 | `clientscheme.res`, `sourcescheme.res`, `chatscheme.res` (fonts, colors, borders) | Restart the game                                                                                             |
@@ -73,7 +73,7 @@ Load only the reference you need. `properties.md` is a lookup table, so search i
 alias mh_reload_keepmenu "gameui_preventescape; hud_reloadscheme; wait 10; gameui_allowescape"
 ```
 
-Use it in the button's command: `"command" "engine mh_pick_slot_3; mh_reload_keepmenu"`. Save slot buttons and a popover dropdown built on it worked in-game (user-tested): opening it, picking an option and closing it all left the pause menu open. Servers can turn off `wait` (`sv_allow_wait_command 0`), which would run `gameui_allowescape` straight away. Whether the menu then closes hasn't been tested.
+Use it in the button's command: `"command" "engine mh_pick_slot_3; mh_reload_keepmenu"`. Save slot buttons and a popover dropdown built on it worked in-game (user-tested): opening it, picking an option and closing it all left the pause menu open. Servers can turn off `wait` (`sv_allow_wait_command 0`), which runs `gameui_allowescape` straight away. The menu still stayed open (tested on a local server, with `wait` confirmed blocked), while a plain `hud_reloadscheme` button closed it.
 ## Previewing your edits (optional)
 
 `scripts/hud_preview.py` reloads the HUD in the running game over RCON, captures a cropped screenshot and saves a PNG you can open, so you can check your work without asking the user for screenshots. It only works if the user has set it up. At the start of visual work, run `python <skill dir>/scripts/hud_preview.py --check` once:

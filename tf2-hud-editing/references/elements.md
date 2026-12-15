@@ -17,7 +17,7 @@ For working examples of many of these controls, see `examples.md`.
 | ControlName                 | Use                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `EditablePanel`             | The general container. Holds children, can paint a background and border. Use it for groups, pages, popovers. |
-| `Panel`                     | A bare rectangle: backgrounds, separators, dividers. No children from a file.                                 |
+| `Panel`                     | A bare rectangle: backgrounds, separators, dividers. No children from a file (tested: a child block drew nothing, the same block in an `EditablePanel` drew).                                 |
 | `ScrollableEditablePanel`   | Scrolls one child panel; has a `Scrollbar` sub-block. No factory, so code has to create it. |
 | `CExScrollingEditablePanel` | TF2 scrolling container: children scroll, mouse wheel works (`allow_mouse_wheel_to_scroll`).                  |
 | `CScrollableList`           | `CExScrollingEditablePanel` plus rows that code adds and stacks. Rows from a file aren't stacked, so HUDs can use `CExScrollingEditablePanel`. |

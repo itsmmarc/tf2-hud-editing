@@ -29,7 +29,7 @@ tf/custom/<hud>/
   sound/, particles/           optional overrides
 ```
 
-The game merges every `tf/custom/*` folder over `tf/`. When two custom folders provide the same file, the one first in alphabetical order wins.
+The game merges every `tf/custom/*` folder over `tf/`. When two custom folders provide the same file, the one first in alphabetical order wins (tested in-game).
 
 Files a HUD writes at runtime go in `tf/cfg/<hud>/`, not in the HUD folder. That's the only place `sixense_write_bindings` can empty a file (see `base-log.md`).
 
@@ -53,7 +53,7 @@ Files a HUD writes at runtime go in `tf/cfg/<hud>/`, not in the HUD folder. That
 - Quotes are optional around a token with no spaces or special characters. `{` and `}` end a token, so `a{b{c 1}}` parses.
 - Keys are case-insensitive.
 - `//` starts a comment.
-- When a key is repeated in one block, the first value counts (conditional lines that fail are skipped).
+- When a key is repeated in one block, the first value counts (conditional lines that fail are skipped). Tested in-game. So a key added at the end of a block that already sets it does nothing.
 - `#base` merges another file in (see `base-log.md` for priority and paths).
 
 **Big generated files cost time on every reload.** `hud_reloadscheme` rereads and reapplies every `.res`, and a `#base` log menu reloads on every click. Write generated files compactly: tab indents, one tab between a key and its value, and no keys at their default (`visible` 1, `enabled` 1, `mouseinputenabled` 1, `zpos` 0, and `fieldName`, which isn't read; `properties.md`). Measured on a 9,000-panel menu: 11.9 MB to 3.9 MB, and a click from 1.15 s to 0.96 s (0.6 s of that was the rest of the HUD). Keep `xpos`/`ypos`: a missing one keeps the old position instead of resetting it.
@@ -107,7 +107,7 @@ Scheme
 - Colors are `"R G B A"`. Everything else refers to them by name. **Named colors are the way to set a color through a logged file, since a logged value can't contain spaces.**
 - Font entries: `name` (the family name inside the font file, not the file name), `tall`, `weight`, `antialias`, `additive`, `outline`, `dropshadow`, `blur`, `scanlines`, `italic`, `underline`, `symbol`, `custom`, `yres "min max"` (picks the entry for the screen height), `range`. `tall` scales with screen height when the font is used proportionally.
 - `CustomFontFiles` loads `.ttf`/`.otf` files. On Linux, users may need to install the fonts system-wide.
-- **Translucent colors blend in linear light, not in sRGB as browsers do.** A dark overlay darkens less in-game than in a web mockup, and a light one shows more: black at 25%, 50% and 75% alpha over white came out `224`, `187` and `136` (a browser gives `191`, `128`, `64`), and white at 50% over black `188` instead of `128` (measured in-game, 720p to 1440p). To match a mockup, precompute the blended color and use it opaque, or tune the alpha in-game.
+- **TF2 draws flat colors darker than their values.** A fill (`bgcolor_override`), a border line or text color is treated as gamma 2.2 and shown with the sRGB curve, so dark colors lose up to 6 levels: `31 32 27` shows as `25 26 20` and `40 41 34` as `35 36 28`, while mid and bright colors move by about 1. Textures (`ImagePanel`, VTF faces) are drawn exactly. Measured in-game by sampling screenshots: all 20 of a HUD's swatch colors matched this prediction to within 1 level, and a retest matched it exactly at 720p to 1440p. To show a color `c` (0–255), set `255 × decode(c / 255)^(1 / 2.2)`, where `decode` is the sRGB-to-linear curve (`((v + 0.055) / 1.055)^2.4`, or `v / 12.92` below 0.04045). This matters when matching a mockup or a texture: `31 32 27` needs `36 37 33`. Translucent colors also blend in linear light, so a light tint over a dark background shows more than in a browser and a dark shadow over a light one less (black at 25%, 50% and 75% alpha over white came out `224`, `187` and `136`, where a browser gives `191`, `128` and `64`, and white at 50% over black `188` instead of `128`). Prefer opaque colors worked out over the known background.
 - **Icon fonts:** a label centers a glyph by its advance width, not by its ink. Icons whose ink is off-center in the font, or a font with broken vertical metrics, can't line up. A copy of the font made with fontTools fixes it: give each icon the same advance, center its ink horizontally and vertically, and set sane ascent and descent. Load it under a new family name.
 - Scheme files need a game restart.
 - `#base` works in schemes too, so fonts and colors can be chosen by a logged file. They still only apply after a restart.
@@ -135,6 +135,8 @@ Line border widths:
   - Design multi-line borders in lines, not pixels: a border written as "2 px" with two lines comes out 3 px at 1080p and 4 px at 1440p.
   - A line border draws over the outer pixels of whatever is under it, so a lamp or highlight along a panel's edge loses one unit (2 px at 1080p, 3 px at 1440p) to a one-line edge on top.
 
+**A panel's border is painted after its children** (`Panel::PaintTraverse` in the SDK; only an image border with `paintfirst 1` paints first, see `properties.md`), so a button's `border_armed` lines draw over a `CExImageButton`'s hover image (`SubImage` is a child), while the button's own text, painted before its children, is covered by the image (both tested in-game).
+
 For an edge with an exact thickness in units, use a filled panel instead: an `EditablePanel` with `"paintbackground" "1"`, `"bgcolor_override"`, and a size in units (`"tall" "1"`). Keep it out of the area of the content it borders, so it can't cover it.
 
 `scalable_image` borders scale. The image is cut into nine pieces:
@@ -152,6 +154,7 @@ Uses:
   - If `src_corner` is half the image, the edge pieces sample where the corners meet, so the stroke continues along the sides.
   - Draw the stroke `src_corner / draw_corner` pixels thick for 1 unit. For example, a 64 px corner drawn at 4 units needs a 16 px stroke.
   - Redraw the image whenever `draw_corner` changes.
+- **Soft shadows:** a blurred box as the image, on a panel bigger than the control and behind it.
 
 **Previewing borders:** [tf2-sourcescheme-preview](https://github.com/itsmmarc/tf2-sourcescheme-preview) is a VS Code extension with a border preview. It reads a HUD's `clientscheme.res` or `sourcescheme.res` and the files they `#base`.
 
