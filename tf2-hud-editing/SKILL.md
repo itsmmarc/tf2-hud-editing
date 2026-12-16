@@ -45,6 +45,7 @@ What this skill states was checked in-game or in the Source SDK 2013 code. Anyth
 - **Alias names can be at most 31 characters**, prefix included (32 or more fails with `Alias name is too long`). One command, an alias definition included, can be at most 510 characters.
 - **`actionsignallevel` must be the button's exact number of parents up to `MainMenuOverride`** (or the dialog). Too low does nothing, and **too high crashes the game**. Recount whenever a button moves into or out of a container.
 - **Positions and sizes are in a 480-tall space**, scaled by screen height and truncated to whole pixels. Plain numbers are offsets from the parent. The `r`, `c`, `f` and `p` forms measure the screen, unless `proportionaltoparent 1` makes them measure the parent.
+- **Fonts on Linux:** a font file with capitals in its path never loads there, and a full name (`X Bold`) or a family shared by several files picks the wrong font. Neither logs an error. Use lowercase file names and family names, and run `scripts/check_fonts.py` after any font change (`hud-basics.md`, "Fonts on Linux").
 - **Textures:** save as DXT5 with alpha and DXT1 without, unless the user wants another format. Check UI gradients and thin lines for banding first, and keep those uncompressed. Put the `.vtf` files in the HUD's own subfolder of `materials/vgui/replay/thumbnails/` or `materials/vgui/logos/` (such as `vgui/logos/mh/`), the only folders that load on `sv_pure` servers. Don't reorganize an existing HUD's textures unless asked. See `hud-basics.md`, "Images".
 
 ## Reloading
