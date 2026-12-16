@@ -44,7 +44,7 @@ Check in this order:
    - Empty: the alias didn't log. Check the `con_logfile` path starts with `cfg/`, that `tf/cfg/<hud>/` exists, and that nothing ran `mh_unlog` early. Over RCON, see `live-preview.md`.
    - Extra lines: something printed while logging. Move reloads and other commands after the unlog.
    - Words or braces out of order: one `echo` per word and opening brace.
-2. **Is the path right?** Count `../` from the folder of the file with the `#base` line to `tf/`. From a logged file, count from `tf/cfg/<hud>/` (`../../custom/<hud>/...`). VMTs differ (`vmt.md`). Check the HUD folder name in the path.
+2. **Is the path right?** Count `../` from the folder of the file with the `#base` line to `tf/`. From a logged file, count from `tf/cfg/<hud>/` (`../../custom/<hud>/...`). On Linux every folder on the way must exist (`vmt.md`). Check the HUD folder name in the path.
 3. **Is it too long?** Long install paths and deep chains pass the path limit. Shorten names or flatten the chain.
 4. **Is it outranked?** The file's own keys and earlier `#base` lines win. The logged file must come before the defaults.
 5. **Do names match?** Every block name and the nesting must match the target's real hierarchy.

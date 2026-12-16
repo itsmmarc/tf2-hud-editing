@@ -6,9 +6,9 @@ A `.vmt` is KeyValues, so `#base` works as in `.res` files: own keys win, then b
 
 ```
 // materials/effects/stickytrail_red.vmt (overrides the game's material)
-// Linux fallback: uncomment one line if the menu option doesn't work for you
+// Fallback: uncomment one line if the menu option doesn't work for you
 // #base t/red.vmt
-#base ../../../cfg/myhud/mh_trail.txt      // logged pointer: empty = default
+#base ../../../../cfg/myhud/mh_trail.txt   // logged pointer: empty = default
 #base stickytrail_red_def.vmt              // the full default material (a copy of the original)
 
 "UnlitGeneric"
@@ -36,15 +36,17 @@ alias mh_trail_default "mh_trail_clear"
 
 ### Path depth in VMTs
 
-VMT `#base` paths need `../` × (folders between `materials/` and the file + 2) to reach `tf/`:
+VMTs count like `.res` files: from the folder of the file with the `#base` line, climb out of the HUD folder to `tf/`. That's `../` × (folders between `materials/` and the file + 3):
 
 | VMT | To reach `tf/cfg/myhud/x.txt` |
 | --- | --- |
-| `materials/effects/x.vmt` | `../../../cfg/myhud/x.txt` |
-| `materials/speedo/colors/x.vmt` | `../../../../cfg/myhud/x.txt` |
-| `materials/models/weapons/w_stickybomb/x.vmt` | `../../../../../cfg/myhud/x.txt` |
+| `materials/effects/x.vmt` | `../../../../cfg/myhud/x.txt` |
+| `materials/speedo/colors/x.vmt` | `../../../../../cfg/myhud/x.txt` |
+| `materials/models/weapons/w_stickybomb/x.vmt` | `../../../../../../cfg/myhud/x.txt` |
 
-This isn't fully understood: VMTs that are themselves `#base`d by another VMT have worked with one more `../`. **Copy the depth from a working VMT at the same depth in the HUD**, and if an option doesn't apply, try one `../` more or fewer first. Paths grow with nesting as in `.res` chains, so keep proxy logic in a shallow folder (`materials/speedo/`).
+- **One fewer `../` (+2) fails on Linux.** Linux resolves each `..` against real folders, so from the HUD folder it lands in `tf/custom/` (checked with `strace`). It works on Windows, probably because Windows simplifies the path as text and the `tf/download/` search path then lands on `tf/cfg/` (_untested_).
+- **A VMT `#base`d by another VMT counts from its own folder**, not the first one's: `x/../y/` resolves to `y/`, so the count doesn't depend on the chain. A shared base reached from several folders needs no extra `../`.
+- Paths grow with nesting as in `.res` chains, so keep proxy logic in a shallow folder (`materials/speedo/`).
 
 ### Applying material changes
 
@@ -56,7 +58,7 @@ This isn't fully understood: VMTs that are themselves `#base`d by another VMT ha
 - World and model materials:
   - A map that packs its own copy of a texture overrides the HUD's (check with `mat_texture_list 1`), and the HUD's may need reloading after it.
   - Overriding tool textures (`tools/toolstrigger`, `toolsblack`) can break the user's map compiles in Hammer. Document it.
-  - Some world and model material options fail on Linux, cause unknown. Ship the commented-out `#base` lines shown above.
+  - An option that works on Windows but not on Linux usually has one `../` too few (see "Path depth in VMTs").
 
 ## Material proxies
 
