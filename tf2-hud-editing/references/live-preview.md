@@ -23,7 +23,7 @@ Needs Python 3.8+ and Pillow. Finding `tf/` automatically and `--method window` 
    - A VMT: `hud_preview.py --no-reload --run "mat_reloadmaterial vgui/logos/mh/foo"` (needs `sv_cheats 1`).
    - Schemes, fonts, options pages, `info.vdf`, new files: ask the user to restart the game, then preview.
 3. Read the printed console output first. Errors are cheaper to fix from text than from an image.
-4. Open the PNG and compare it with what you meant to build or the user's mockup.
+4. Open the PNG only if the text output doesn't settle it. From the second capture on, use `--diff` first, and skip the image if it says `no visible change`. Compare it with what you meant to build or the user's mockup.
 5. Repeat. Show the user the result when it matches, not every step.
 
 ## Options

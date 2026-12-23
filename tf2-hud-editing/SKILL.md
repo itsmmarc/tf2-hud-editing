@@ -12,8 +12,8 @@ What this skill states was checked in-game or in the Source SDK 2013 code. Anyth
 ## Workflow
 
 1. **Find the HUD root** (the folder with `info.vdf`) and its **command prefix**, such as `mh_`. Every alias, logged file and localization token the HUD adds starts with it. Reuse the prefix, or pick one for a new HUD.
-2. **Read the file you'll change and every file it `#base`s.** A key may be set elsewhere in the chain. Check how the feature already works (a static `.res`, a logged file in `tf/cfg/<hud>/`, `scripts/hudlayout.res`, an animation, a VMT) and extend that.
-3. **Open the reference** for the task (table below).
+2. **Find the block you'll change, in its file and every file it `#base`s.** `grep -n` the panel or key across the whole chain in one command, then read only the matching blocks, not whole files. A key may be set elsewhere in the chain. Check how the feature already works (a static `.res`, a logged file in `tf/cfg/<hud>/`, `scripts/hudlayout.res`, an animation, a VMT) and extend that.
+3. **Open the reference** for the task (table below). List its headings with `grep -n '^#'` and read only the sections you need. Don't reread one that's already in the conversation.
 4. **Edit.** Never edit the game's own files. Copy them into the HUD at the same path.
 5. **Apply and check.** Use the reload from "Reloading". Preview it yourself if the live preview is set up. Otherwise give the user the command and what to look for. If a `#base` or logged option doesn't apply, follow `references/recipes.md`, "A #base or logged option doesn't apply".
 
@@ -64,9 +64,9 @@ What this skill states was checked in-game or in the Source SDK 2013 code. Anyth
 
 ## Live preview (optional)
 
-`scripts/hud_preview.py` reloads the running game over RCON and saves a cropped screenshot for you to look at. It only works if the user has set it up. At the start of visual work, run `python <skill dir>/scripts/hud_preview.py --check` once:
+`scripts/hud_preview.py` reloads the running game over RCON and saves a cropped screenshot for you to look at. It only works if the user has set it up. Use it for changes to how something looks. For wiring changes, check the files and let the user test. Before the first preview, run `python <skill dir>/scripts/hud_preview.py --check`, once per session:
 
-- `connected`: read `references/live-preview.md`, then preview after each round of edits.
+- `connected`: read `references/live-preview.md` up to "Hover, scrolling and timing", then preview once per finished round of edits, not per edit.
 - Anything else: work without it. Mention it only if the user asks how to share previews or is tired of sending screenshots.
 
 ## Writing style for HUD files
